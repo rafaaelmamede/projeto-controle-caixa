@@ -211,6 +211,7 @@ button:active:not(:disabled){transform:translateY(1px)}
  .row{grid-template-columns:1fr}
  body{font-size:16px}
 }
+@media (max-width:430px){.fabs{right:8px;gap:6px}.fab{width:40px;height:40px}}
 /* tablet */
 @media (min-width:700px){
  main{max-width:760px;padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(24px,env(safe-area-inset-right,0px))}
@@ -297,6 +298,7 @@ button:active:not(:disabled){transform:translateY(1px)}
 <nav class="fabs" aria-label="Atalhos">
 <button class="fab" data-go="cardapio" aria-label="Cardápio"><span class="lab">Cardápio</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
 <button class="fab" data-go="historico" aria-label="Histórico de noites"><span class="lab">Histórico de noites</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+<button class="fab" data-go="relatorio" aria-label="Relatório da noite"><span class="lab">Relatório da noite</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></button>
 <button class="fab" data-go="analise" aria-label="Análise semanal"><span class="lab">Análise semanal</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg></button>
 <button class="fab" data-go="gastos" aria-label="Gastos"><span class="lab">Gastos</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg></button>
 <button class="fab" id="fabcfg" data-go="config" aria-label="Configurações"><span class="lab">Configurações</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
@@ -545,6 +547,56 @@ function analise(){
   (DN[1]?'<p class="muted" style="margin-top:8px">Há '+plural(DN[1],'noite','noites')+' de segunda-feira ('+brl(DW[1])+') nos totais semanais, mas fora deste gráfico.</p>':'')+
   '<h2>Formas de pagamento (todo o período)</h2><div class="card">'+methodRows(MT,tt)+'</div>');
 }
+/* ===== Relatório de itens vendidos na noite ===== */
+var relSel='cur',relId='',relLines=[],relOk=false,unsubRel=null;
+function relAgg(ls){
+  var C={},tot=0,qty=0,open=0;
+  ls.forEach(function(l){
+    var cat=kcat(l);if(CATL.indexOf(cat)<0)cat='Outros';
+    var k=cat+'|'+l.name,o=C[k]||(C[k]={cat:cat,name:l.name,qty:0,tot:0}),v=r2(l.price*l.qty);
+    o.qty+=l.qty;o.tot=r2(o.tot+v);tot=r2(tot+v);qty+=l.qty;if(!l.closed)open=r2(open+v);
+  });
+  return {rows:Object.keys(C).map(function(k){return C[k]}),tot:tot,qty:qty,open:open};
+}
+function relatorioView(){
+  var cur=relSel==='cur',n=cur?null:noites.filter(function(x){return x.id===relSel})[0];
+  if(!cur&&!n&&loadedN){relSel='cur';cur=true}
+  var ls,canc,ok=true;
+  if(cur){
+    ls=lines;canc=cancLines.length;
+    if(unsubRel){unsubRel();unsubRel=null;relId=''}
+  }else{
+    if(db&&relId!==relSel){
+      if(unsubRel)unsubRel();
+      var id=relId=relSel;relLines=[];relOk=false;
+      unsubRel=db.collection('itens').where('night','==',id).onSnapshot(function(sn){
+        if(relId!==id)return;
+        relLines=sn.docs.map(function(d){var x=d.data();return {name:x.name||'',price:Number(x.price)||0,qty:Number(x.qty)||1,closed:!!x.closed,cancelado:!!x.cancelado,cat:x.cat||''}});
+        relOk=true;if(view==='relatorio')relatorioView();
+      },function(){relOk=true;if(view==='relatorio')relatorioView()});
+    }
+    ok=relOk;ls=relLines.filter(function(l){return !l.cancelado});canc=relLines.length-ls.length;
+  }
+  var A=relAgg(ls),cats=CATL.concat(['Outros']);
+  var opts='<option value="cur"'+(cur?' selected':'')+'>Noite atual</option>'+noites.map(function(x){return '<option value="'+esc(x.id)+'"'+(x.id===relSel?' selected':'')+'>'+esc(fdate(x.since))+'</option>'}).join('');
+  var body;
+  if(!ok)body='<p class="muted" style="margin-top:18px">Carregando itens…</p>';
+  else if(!A.rows.length)body='<div class="note">Nenhum item lançado '+(cur?'nesta noite':'nessa noite')+'.</div>';
+  else{
+    var G=cats.map(function(c){
+      var r=A.rows.filter(function(x){return x.cat===c}).sort(function(a,b){return b.qty-a.qty||a.name.localeCompare(b.name,'pt-BR')});
+      return {c:c,rows:r,tot:r.reduce(function(t,x){return r2(t+x.tot)},0),qty:r.reduce(function(t,x){return t+x.qty},0)};
+    }).filter(function(g){return g.rows.length});
+    body='<div class="card" style="margin-top:18px"><p class="muted">Total vendido</p><div class="total">'+brl(A.tot)+'</div></div>'+
+    '<div class="stats" style="margin-top:10px"><div class="card"><p class="muted">Itens vendidos</p><b>'+A.qty+'</b></div>'+(A.open>0?'<div class="card"><p class="muted">Em mesas abertas</p><b>'+brl(A.open)+'</b></div>':'')+'</div>'+
+    '<h2>Por categoria</h2><div class="card">'+G.map(function(g){var p=A.tot?Math.round(g.tot/A.tot*100):0;return '<div class="method"><div><span>'+esc(g.c)+' · '+p+'%</span><b>'+brl(g.tot)+'</b></div><div class="bar"><i style="width:'+p+'%"></i></div></div>'}).join('')+'</div>'+
+    G.map(function(g){return '<h2>'+esc(g.c)+' · '+plural(g.qty,'item','itens')+'</h2><div class="card">'+g.rows.map(function(x){return '<div class="item"><div><b>'+x.qty+'× '+esc(x.name)+'</b></div><b>'+brl(x.tot)+'</b></div>'}).join('')+'</div>'}).join('')+
+    (canc>0?'<p class="muted" style="margin-top:12px">'+plural(canc,'item cancelado','itens cancelados')+' não entram no total.</p>':'');
+  }
+  app.innerHTML=backBtn('','Voltar')+'<h1>Relatório da noite</h1><p class="muted">Todos os itens lançados, somados por produto. Inclui as mesas que ainda estão abertas.</p>'+offlineNote()+
+  '<label for="rsel" style="margin-top:14px">Noite</label><select id="rsel" aria-label="Escolher a noite">'+opts+'</select>'+body;
+}
+document.addEventListener('change',function(ev){var t=ev.target;if(t&&t.id==='rsel'){relSel=t.value;relatorioView()}});
 var CATS={F:'Fast food',T:'Tira-gosto',B:'Bebidas'},CATL=['Fast food','Tira-gosto','Bebidas'];
 var DM=['F|01|Só Presunto|presunto e pão|5','F|02|Só Queijo|queijo e pão|5','F|03|Misto|presunto, queijo e pão|7','F|04|Hambúrguer|carne, verdura e pão|10','F|05|X-Burguer|carne, queijo, verdura e pão|14','F|06|Universitário|carne, queijo, presunto, verdura e pão|15','F|07|X-Frango|frango, queijo, presunto, verdura e pão|15','F|08|Franlabresa|frango, calabresa, queijo, presunto, verdura e pão|15','F|09|X-Bacon|bacon, carne, queijo, presunto, verdura e pão|18','F|10|Bauru|ovo, queijo, presunto, carne, verdura e pão|18','F|11|Cheddar Burguer|carne, queijo, cheddar e pão|14','F|12|Duplo Cheddar|2 carnes, queijo cheddar e pão|18','F|13|Duplo Cheddar Bacon|2 carnes, bacon, queijo, cheddar e pão|20','F|14|Franbacon|frango, bacon, queijo, presunto, verdura e pão|16','F|15|Super Lanche|carne, frango, bacon, queijo, presunto, verdura e pão|20','F|16|Fran Lanche|frango, bacon, ovo, queijo, presunto, verdura e pão|17','F|17|X-Tudo|carne, calabresa, frango, bacon, ovo, queijo, presunto, verdura e pão|24','F|18|EGG Burguer|carne, ovo, queijo, verdura e pão|17','F|19|Super Bacon|carne, bacon, ovo, queijo, presunto, verdura e pão|20','F|20|Calabrezão|calabresa, ovo, queijo, presunto e pão|14','F|21|Calabresinha|calabresa, queijo, presunto e pão|12','F|22|Cheddar Bacon|queijo cheddar, bacon, carne e pão|18',
 'T|01|Bolinha de Queijo||','T|02|Coxinha de frango||','T|03|Hot Dog Simples||12','T|04|Hot Dog Completo||15','T|05|Macaxeira||','T|06|Carne de Sol|porção|45','T|07|Calabresa|porção|25','T|08|Batata Frita|porção|15','T|09|Filé de frango||','T|10|Creme de galinha|copo|5','T|11|Caldo de carne||','T|12|Pastéis|queijo, carne ou frango|1.5','T|13|Arrumadinho||16',
@@ -861,7 +913,7 @@ function subscribeLines(id){
     cancLines=lines.filter(function(l){return l.cancelado});lines=lines.filter(function(l){return !l.cancelado});
     notifyNew();notifyKitchen();notifyReady();notifyCancel();autoPrint();
     if(cOpen&&cMode==='somar')modalBody();
-    if(view==='mesas')mesas();else if(view==='pedidos')updPedLive();else if(view==='cozinha')cozinha();else refreshContas();
+    if(view==='mesas')mesas();else if(view==='pedidos')updPedLive();else if(view==='cozinha')cozinha();else if(view==='relatorio')relatorioView();else refreshContas();
   },function(){});
 }
 var audioCtx=null,soundOn=true,seenL=null;
@@ -1989,18 +2041,19 @@ async function payConta(ev){
 }
 function render(){
   var p=location.hash.replace('#/','').split('/');
-  view=['caixa','pagamentos','historico','analise','noite','pedidos','mesas','cardapio','estoque','conta','cozinha','gastos','config'].indexOf(p[0])>-1?p[0]:'';
+  view=['caixa','pagamentos','historico','analise','noite','pedidos','mesas','cardapio','estoque','conta','cozinha','gastos','config','relatorio'].indexOf(p[0])>-1?p[0]:'';
   viewArg=decodeURIComponent(p[1]||'');
   if(authState!=='ok'){authView();return}
   if(role==='garcom'&&view!==''&&view!=='pedidos'&&view!=='mesas'&&view!=='config'){view='';history.replaceState(null,'','#/')}
   if(role==='cozinha'&&view!=='cozinha'&&view!=='config'){view='cozinha';history.replaceState(null,'','#/cozinha')}
   document.body.classList.toggle('kview',view==='cozinha');document.body.dataset.view=view||'home';document.body.dataset.sub=viewArg?'detail':'list';
   if(view!=='noite'&&unsubDet){unsubDet();unsubDet=null;detId=''}
-  if(view==='caixa')caixa();else if(view==='pagamentos')pagamentos();else if(view==='historico')historico();else if(view==='analise')analise();else if(view==='noite')noiteView();else if(view==='pedidos')pedidos();else if(view==='mesas')mesas();else if(view==='cardapio')cardapio();else if(view==='estoque')estoque();else if(view==='conta')contaDetalhe();else if(view==='cozinha')cozinha();else if(view==='config')configView();else if(view==='gastos')gastosView();else home();
+  if(view!=='relatorio'&&unsubRel){unsubRel();unsubRel=null;relId=''}
+  if(view==='caixa')caixa();else if(view==='pagamentos')pagamentos();else if(view==='historico')historico();else if(view==='analise')analise();else if(view==='noite')noiteView();else if(view==='pedidos')pedidos();else if(view==='mesas')mesas();else if(view==='cardapio')cardapio();else if(view==='estoque')estoque();else if(view==='conta')contaDetalhe();else if(view==='cozinha')cozinha();else if(view==='config')configView();else if(view==='gastos')gastosView();else if(view==='relatorio')relatorioView();else home();
   document.querySelectorAll('.fab').forEach(function(f){f.setAttribute('aria-current',(view===f.getAttribute('data-go')||(view==='noite'&&f.getAttribute('data-go')==='historico'))?'page':'false')});
 }
 /* ===== PIN do controle de caixa ===== */
-var PIN_VIEWS=['caixa','pagamentos','historico','analise','noite','gastos'];
+var PIN_VIEWS=['caixa','pagamentos','historico','analise','noite','gastos','relatorio'];
 var pinCfg=(function(){try{var c=JSON.parse(localStorage.getItem('caixa:pinc')||'null');return c&&c.hash?c:null}catch(e){return null}})();
 var pinBuf='',pinOkAt=0,pinAct=Date.now(),pinForm='',pinForgotOpen=false,pinFails=0,pinLockUntil=0,pinTimer=null;
 (function(){try{var l=JSON.parse(localStorage.getItem('caixa:pinlock')||'null');if(l){pinFails=l.fails||0;pinLockUntil=l.until||0}}catch(e){}})();
@@ -2142,7 +2195,7 @@ document.addEventListener('keydown',function(ev){
   else if(ev.key==='Enter'){ev.preventDefault();if(pinBuf.length)pinSubmit()}
 });
 window.addEventListener('hashchange',function(){pinForm='';pinBuf='';pinForgotOpen=false});
-['caixa','pagamentos','historico','analise','noiteView','gastosView'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;window[n]=function(){if(pinLocked()){pinScreen();return}return f.apply(this,arguments)}});
+['caixa','pagamentos','historico','analise','noiteView','gastosView','relatorioView'].forEach(function(n){var f=window[n];if(typeof f!=='function')return;window[n]=function(){if(pinLocked()){pinScreen();return}return f.apply(this,arguments)}});
 /* ===== Configurações ===== */
 function sndSettings(){return '<div class="card sndrow"><div><b>Som de novos pedidos</b><small>Toca quando chega um pedido novo.</small></div><button type="button" class="sw" role="switch" aria-checked="'+soundOn+'" data-snd="toggle" aria-label="Som de novos pedidos" title="Som de novos pedidos"><span class="sw-l">'+(soundOn?'ON':'OFF')+'</span><span class="sw-k"></span></button></div><button type="button" class="chip" data-snd="test" style="margin-top:10px;padding:12px 16px;display:inline-flex;align-items:center;gap:10px"><span class="sndic" style="padding:0">'+sndIcon(soundOn)+'</span>Testar som</button>'}
 function printLink(){var c=printCfg(),nm={off:'Desligada',web:'Pelo navegador (USB no computador)',rawbt:'App RawBT (Android)'}[c.mode];return '<div class="card" style="margin-top:12px"><button class="rb" data-go="config"><span><b>Impressora térmica</b><small>'+nm+' · toque para configurar</small></span><b>›</b></button></div>'}
@@ -2240,7 +2293,7 @@ function startApp(){
     db.doc('config/estoque').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(items)){try{items=JSON.parse(x.json)}catch(e){return}if(view==='estoque'&&stTab!=='itens')estoque()}}},function(){});
     db.doc('config/pin').onSnapshot(function(sn){pinApplyCfg(sn.exists?sn.data():null);if(PIN_VIEWS.indexOf(view)>-1&&(document.getElementById('pinpad')||document.getElementById('pinwait')||pinLocked()))render()},function(){if(pinCfg===null)pinCfg=false;if(PIN_VIEWS.indexOf(view)>-1&&document.getElementById('pinwait'))render()});
     db.collection('fiado').onSnapshot(function(sn){fiados=sn.docs.map(function(d){var x=d.data();return {id:d.id,tipo:x.tipo==='c'?'c':'d',cliente:String(x.cliente||''),ckey:x.ckey||fiKey(x.cliente||''),value:Number(x.value)||0,conta:x.conta||'',table:x.table||'',itens:x.itens||'',method:x.method||'',night:x.night||'',ts:x.ts||0,by:x.by||''}}).sort(function(a,b){return a.ts-b.ts});refreshContas()},function(){});
-    db.collection('noites').onSnapshot(function(sn){noites=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return b.since-a.since});loadedN=true;if(view==='historico'||view==='analise'||view==='noite')render()},function(){loadedN=true});
+    db.collection('noites').onSnapshot(function(sn){noites=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return b.since-a.since});loadedN=true;if(view==='historico'||view==='analise'||view==='noite'||view==='relatorio')render()},function(){loadedN=true});
   }
   if(role==='caixa')db.doc('config/gastosCats').onSnapshot(function(s){if(s.exists){try{var a=JSON.parse(s.data().json);if(Array.isArray(a)&&a.length){if(a.indexOf('Outros')<0)a.push('Outros');gCats=a}}catch(e){}}if(view==='gastos'&&gTab==='cats')gastosView()},function(){});
   db.doc('config/mesas').onSnapshot(function(s){var l=[];if(s.exists){try{l=JSON.parse((s.data()||{}).json||'[]')}catch(e){l=[]}}l=Array.isArray(l)?l:[];var same=JSON.stringify(l)===JSON.stringify(extraMesas);extraMesas=l;if(same)return;if(view==='pedidos'&&!pedMesa)updPedLive();if(cOpen&&cMode==='mesa')modalBody()},function(){});
