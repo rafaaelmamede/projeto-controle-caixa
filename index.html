@@ -1004,7 +1004,7 @@ function mesaDetalhe(){
   var o=mesaData()[viewArg];
   if(!o){app.innerHTML=backBtn('mesas','Voltar às mesas')+'<div class="note">Esta mesa não tem conta aberta. Ela pode já ter sido fechada.</div>';return}
   var its=o.lines.map(function(l){
-    return '<div class="item"><div><b>'+l.qty+'× '+esc(l.name)+'</b><small>'+(l.by?esc(l.by)+' · ':'')+(l.obs?esc(l.obs)+' · ':'')+hm(l.ts)+'</small></div><div><b>'+brl(r2(l.price*l.qty))+'</b>'+(role==='caixa'?' <button class="rm" data-ld="'+esc(l.id)+'" data-label="Remover">Remover</button>':'')+'</div></div>';
+    return '<div class="item"><div><b>'+l.qty+'× '+esc(l.name)+'</b><small>'+(l.by?esc(l.by)+' · ':'')+(l.obs?esc(l.obs)+' · ':'')+hm(l.ts)+'</small></div><div><b>'+brl(r2(l.price*l.qty))+'</b>'+' <button class="rm" data-canc="'+esc(l.id)+'">Cancelar</button></div></div>';
   }).join('');
   app.innerHTML=backBtn('mesas','Voltar às mesas')+'<div class="center"><p class="muted">Conta da mesa</p><div class="bigmesa'+(String(o.table).length>3?' long':'')+'">'+esc(o.table)+'</div></div>'+
   '<div class="card" style="margin-top:14px">'+its+'<div class="item"><b>Total da conta</b><b class="gt">'+brl(o.tot)+'</b></div></div>'+
@@ -1513,6 +1513,7 @@ function fGrid(){
 function pendCount(){var C=contasData();return Object.keys(C).filter(function(k){return C[k].rest>0}).length}
 function modalBody(){
   var tt=document.getElementById('cmt'),tb=document.getElementById('ctabs');
+  if(cMode==='canc'){tb.hidden=true;tt.textContent='Cancelar item';var kae=document.activeElement&&document.activeElement.id;if(kae==='kmot')return;document.getElementById('cbody').innerHTML=cancHtml();return}
   if(cMode==='transf'){tb.hidden=true;tt.textContent='Transferir ou juntar';var tae=document.activeElement&&document.activeElement.id;if(tae==='trx')return;var sc=document.querySelector('#cmodal .sheet'),st=sc?sc.scrollTop:0;document.getElementById('cbody').innerHTML=trHtml();if(sc)sc.scrollTop=st;return}
   if(cMode==='cxabrir'||cMode==='cxmov'){tb.hidden=true;tt.textContent=cMode==='cxabrir'?'Abrir caixa':(cxTipo==='u'?'Suprimento':'Sangria');var cae=document.activeElement&&document.activeElement.id;if(cae==='cxv'||cae==='cxd')return;document.getElementById('cbody').innerHTML=cxModalHtml();return}
   if(cMode==='somar'){tt.textContent='Somar conta';tb.hidden=true;document.getElementById('cbody').innerHTML=somarHtml();return}
@@ -2465,7 +2466,7 @@ document.addEventListener('click',async function(ev){
     document.querySelectorAll('.fab.open').forEach(function(x){x.classList.remove('open')});
     b.classList.add('open');setTimeout(function(){b.classList.remove('open')},3500);return}
   if(b.hasAttribute('data-go')){document.querySelectorAll('.fab.open').forEach(function(x){x.classList.remove('open')});location.hash='#/'+b.getAttribute('data-go');return}
-  if(handleTr(b)||handleCx3(b)||handleRcv(b)||handlePed(b)||handleStock(b)||handleAuth(b)||handleSnd(b)||handleCx(b)||handleKitchen(b)||handleGastos(b)||handleViagem(b)||handlePrint(b))return;
+  if(handleCanc(b)||handleTr(b)||handleCx3(b)||handleRcv(b)||handlePed(b)||handleStock(b)||handleAuth(b)||handleSnd(b)||handleCx(b)||handleKitchen(b)||handleGastos(b)||handleViagem(b)||handlePrint(b))return;
   if(b.dataset.m){chosen=b.dataset.m;document.querySelectorAll('.chip[data-m]').forEach(function(c){c.setAttribute('aria-pressed',c===b?'true':'false')});trocoUpd();return}
   if(b.hasAttribute('data-rm')||b.id==='reset'){
     if(!b.hasAttribute('data-armed')){
@@ -2572,7 +2573,7 @@ async function fecharComAjuste(o,aj,cid,ts){
 /* tela Receber (mesa aberta) */
 function rItens(o){
   return o.lines.map(function(l){
-    var h='<div class="item"><div><b>'+l.qty+'× '+esc(l.name)+'</b><small>'+(l.by?esc(l.by)+' · ':'')+(l.obs?esc(l.obs)+' · ':'')+hm(l.ts)+'</small></div><div><b>'+brl(r2(l.price*l.qty))+'</b>'+(rcv.canc===l.id?'':' <button class="rm" data-rcanc="'+esc(l.id)+'">Cancelar</button>')+'</div></div>';
+    var h='<div class="item"><div><b>'+l.qty+'× '+esc(l.name)+'</b><small>'+(l.by?esc(l.by)+' · ':'')+(l.obs?esc(l.obs)+' · ':'')+hm(l.ts)+'</small></div><div><b>'+brl(r2(l.price*l.qty))+'</b>'+' <button class="rm" data-canc="'+esc(l.id)+'">Cancelar</button>'+'</div></div>';
     if(rcv.canc===l.id)h+='<div class="cancbox"><label for="rcm">Por que cancelar '+l.qty+'× '+esc(l.name)+'?</label><input id="rcm" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: lançado errado, cliente desistiu" value="'+esc(rcv.cmot||'')+'"><div class="cancbts"><button type="button" class="danger" data-rcok="'+esc(l.id)+'">Cancelar item</button><button type="button" class="link" data-rcno="1">Voltar</button></div><div class="msg" id="rcmsg3" role="alert"></div></div>';
     return h;
   }).join('');
@@ -3065,6 +3066,43 @@ document.addEventListener('click',function(ev){
     MAQ['Débito']=nv['Débito'];MAQ['Crédito']=nv['Crédito'];MAQ.Pix=nv.Pix;b.disabled=false;m.className='msg';m.textContent='';toast('Taxas salvas: débito '+fmtQ(nv['Débito'])+'%, crédito '+fmtQ(nv['Crédito'])+'%, Pix '+fmtQ(nv.Pix)+'%',3000);
   }).catch(function(){b.disabled=false;m.className='msg err';m.textContent='Não foi possível salvar. Verifique a conexão.'});
 });
+/* ===== Cancelar item (salão e caixa) ===== */
+var CANC_MOT=['Lançado errado','Cliente desistiu','Demorou demais','Acabou o item','Outro'],kc={id:'',mot:''};
+function cancLinha(){return lines.filter(function(x){return x.id===kc.id&&!x.closed&&!x.cancelado})[0]}
+function cancHtml(){
+  var l=cancLinha();
+  if(!l)return '<div class="note" style="margin-top:12px">Este item não está mais na mesa.</div>';
+  var st=l.kstatus==='pronto'?'A cozinha já marcou como pronto.':l.kstatus==='preparo'?'A cozinha já está preparando.':'';
+  return '<div class="card" style="margin-top:12px"><div class="item" style="border:0;padding:0"><div><b>'+l.qty+'× '+esc(l.name)+'</b><small>'+esc(mesaLabel(l.table))+(l.by?' · lançado por '+esc(l.by):'')+' · '+hm(l.ts)+'</small></div><b>'+brl(r2(l.price*l.qty))+'</b></div></div>'+
+  (st?'<p class="muted" style="margin-top:8px">'+st+'</p>':'')+
+  '<label id="lkm" style="margin-top:14px">Motivo</label><div class="chips c3" role="group" aria-labelledby="lkm">'+CANC_MOT.map(function(x){return '<button type="button" class="chip" data-km="'+esc(x)+'" aria-pressed="'+(kc.mot===x)+'">'+esc(x)+'</button>'}).join('')+'</div>'+
+  '<div id="kmotw"'+(kc.mot==='Outro'?'':' hidden')+'><label for="kmot">Qual o motivo?</label><input id="kmot" type="text" maxlength="60" autocomplete="off" placeholder="Escreva o motivo" style="margin-bottom:12px"></div>'+
+  '<button type="button" class="danger" data-kok="1" style="margin-top:4px">Cancelar '+l.qty+'× '+esc(l.name)+'</button><p class="muted" style="margin-top:8px">O item sai da conta, o estoque volta e a cozinha vê o item riscado.</p><div class="msg" id="kmsg" role="alert"></div>';
+}
+async function cancConfirma(b){
+  var l=cancLinha(),msg=document.getElementById('kmsg');
+  function fail(t){msg.className='msg err';msg.textContent=t;b.disabled=false}
+  if(!l)return fail('Este item não está mais na mesa.');
+  var mot=kc.mot==='Outro'?String((document.getElementById('kmot')||{}).value||'').replace(/\s+/g,' ').trim():kc.mot;
+  if(!kc.mot)return fail('Escolha o motivo do cancelamento.');
+  if(!mot){document.getElementById('kmot').focus();return fail('Escreva o motivo.')}
+  if(!db)return fail('Sem conexão com o armazenamento compartilhado.');
+  b.disabled=true;
+  try{await db.doc('itens/'+l.id).update({cancelado:true,canceladoAt:Date.now(),canceladoBy:userName||'',cancMotivo:mot})}catch(e){return fail('Não foi possível cancelar. Tente de novo.')}
+  if(l.cons&&l.cons.length){try{await moveCons(l.cons,1,'Cancelado: '+l.name)}catch(e){}}
+  logAudit('cancelar-item',{mesa:String(l.table),item:l.name,qtd:l.qty,valor:r2(l.price*l.qty),motivo:mot,quem:userName||''});
+  var k=mkey(l.table),o=mesaData()[k],resto=o?o.lines.filter(function(x){return x.id!==l.id}).length:0;
+  closeContas();kc={id:'',mot:''};
+  toast(l.qty+'× '+l.name+' cancelado'+(resto?'':' · a mesa ficou livre'),3000);
+  if(!resto)location.hash=role==='caixa'?'#/caixa':'#/mesas';else if(view==='receber')updRcv();
+}
+function handleCanc(b){
+  var d=b.dataset;
+  if(d.canc){kc={id:d.canc,mot:''};openContas('canc');return true}
+  if(d.km){kc.mot=d.km;document.querySelectorAll('[data-km]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});var w=document.getElementById('kmotw');if(w){w.hidden=kc.mot!=='Outro';if(!w.hidden)document.getElementById('kmot').focus()}var m=document.getElementById('kmsg');if(m){m.className='msg';m.textContent=''}return true}
+  if(d.kok){cancConfirma(b);return true}
+  return false;
+}
 window.addEventListener('hashchange',route);init();
 </script>
 </body>
