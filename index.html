@@ -388,6 +388,7 @@ body.hasnav .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .cancbox{margin:-4px 0 8px;padding:12px;border-radius:10px;border:1.5px solid var(--danger);background:rgba(179,32,58,.05)}
 .cancbox input{margin-bottom:10px}
 .cancbts{display:flex;align-items:center;gap:14px}.cancbts .danger{margin:0;width:auto;padding:11px 18px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 </style>
 </head>
 <body>
@@ -575,7 +576,7 @@ function pagamentos(){
   app.innerHTML='<div class="top"><button class="link" data-go="caixa">Voltar ao caixa</button></div>'+
   '<h1>Pagamentos da noite</h1><p class="muted">'+sub+payments.length+' pagamento'+(payments.length===1?'':'s')+'. Atualiza sozinho.</p>'+offlineNote()+
   '<div class="c2"><div><div class="card" style="margin-top:18px"><p class="muted">Total recebido</p><div class="total">'+brl(t)+'</div></div>'+
-  '<h2>Total por forma de pagamento</h2><div class="card">'+rows+'</div>'+
+  '<h2>Total por forma de pagamento</h2><div class="card">'+rows+'</div>'+maqCardHtml(cxResumo().byM,t)+
   (canWrite&&dbState==='ok'?'<button class="big alt" data-go="fechamento">Fechar caixa</button><p class="muted" style="margin-top:8px">Confere o dinheiro da gaveta e arquiva a noite no Histórico.</p>':'')+'</div>'+
   '<div><h2>Todos os pagamentos</h2><div class="card">'+itemsHtml()+'</div></div></div>';
 }
@@ -625,7 +626,7 @@ function noiteView(){
     },function(){detOk=true});
   }
   var body=n?'<p class="muted">'+plural(n.count,'pagamento')+'</p><div class="card" style="margin-top:18px"><p class="muted">Total recebido</p><div class="total">'+brl(n.total)+'</div></div>'+
-    '<h2>Total por forma de pagamento</h2><div class="card">'+methodRows(nm(n),n.total)+'</div>'+(n.esperado!=null?fechCardHtml(n):'')+'<h2>Pagamentos</h2><div class="card">'+roItems(detPay,detOk)+'</div>'
+    '<h2>Total por forma de pagamento</h2><div class="card">'+methodRows(nm(n),n.total)+'</div>'+maqCardHtml(nm(n),n.total,n)+(n.esperado!=null?fechCardHtml(n):'')+'<h2>Pagamentos</h2><div class="card">'+roItems(detPay,detOk)+'</div>'
     :'<div class="note">'+(loadedN?'Noite não encontrada.':'Carregando…')+'</div>';
   app.innerHTML=backBtn('historico','Voltar ao histórico')+'<h1>'+(n?fdate(n.since):'Noite')+'</h1>'+body;
 }
@@ -2330,7 +2331,7 @@ function configView(){
   var h=backBtn(role==='cozinha'?'cozinha':'','Voltar')+'<h1>Configurações</h1><p class="muted">Ajustes do sistema e deste aparelho.</p>'+offlineNote();
   h+='<section class="sec"><h2>Sons</h2><p class="muted" style="margin:0 0 10px">Vale só para este aparelho.</p>'+sndSettings()+'</section>';
   if(role==='caixa'||role==='cozinha')h+='<section class="sec"><h2>Impressão</h2><p class="muted" style="margin:0 0 4px">Modelo de impressão deste aparelho: papel, tamanho das letras e corte.</p>'+printCard(true)+'</section>';
-  if(role==='caixa')h+=taxaCfgHtml();
+  if(role==='caixa')h+=taxaCfgHtml()+maqCfgHtml();
   if(role==='caixa')h+='<section class="sec"><h2>Segurança</h2><p class="muted" style="margin:0 0 10px">O PIN vale para todos os aparelhos do caixa.</p>'+pinCard()+'</section>';
   app.innerHTML=h;
 }
@@ -2423,7 +2424,7 @@ function startApp(){
     db.collection('noites').onSnapshot(function(sn){noites=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return b.since-a.since});loadedN=true;if(view==='historico'||view==='analise'||view==='noite'||view==='relatorio')render()},function(){loadedN=true});
   }
   if(role==='caixa')db.doc('config/gastosCats').onSnapshot(function(s){if(s.exists){try{var a=JSON.parse(s.data().json);if(Array.isArray(a)&&a.length){if(a.indexOf('Outros')<0)a.push('Outros');gCats=a}}catch(e){}}if(view==='gastos'&&gTab==='cats')gastosView()},function(){});
-  db.doc('config/pagamento').onSnapshot(function(s){var x=s.exists?s.data():null,p=x&&x.taxa!=null?Number(x.taxa):10;if(isFinite(p)&&p>=0&&p<=30)TAXA_PCT=p;if(view==='config'&&!document.activeElement.matches('#txp'))configView()},function(){});
+  db.doc('config/pagamento').onSnapshot(function(s){var x=s.exists?s.data():null,p=x&&x.taxa!=null?Number(x.taxa):10;if(isFinite(p)&&p>=0&&p<=30)TAXA_PCT=p;if(x){var md={maqDeb:'Débito',maqCred:'Crédito',maqPix:'Pix'};Object.keys(md).forEach(function(k){var v=Number(x[k]);if(x[k]!=null&&isFinite(v)&&v>=0&&v<=20)MAQ[md[k]]=v})}if(view==='config'&&!document.activeElement.matches('#txp,#mqd,#mqc,#mqp'))configView();else if(view==='pagamentos')pagamentos();else if(view==='noite')render()},function(){});
   db.doc('config/mesas').onSnapshot(function(s){var l=[];if(s.exists){try{l=JSON.parse((s.data()||{}).json||'[]')}catch(e){l=[]}}l=Array.isArray(l)?l:[];var same=JSON.stringify(l)===JSON.stringify(extraMesas);extraMesas=l;if(same)return;if(view==='pedidos'&&!pedMesa)updPedLive();if(cOpen&&cMode==='mesa')modalBody()},function(){});
   db.doc('config/cardapio').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(menu)){try{menu=JSON.parse(x.json)}catch(e){return}if(view==='pedidos')updItems();else if(view==='cardapio')cardapio()}}},function(){});
   db.doc('config/adicionais').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(addons)){try{var a=JSON.parse(x.json);if(Array.isArray(a)){addons=a;if(view==='pedidos')updCart();else if(view==='cardapio')cardapio()}}catch(e){}}}},function(){});
@@ -2726,7 +2727,7 @@ function handleRcv(b){
     var e=document.getElementById('txp'),s=String(e.value).trim().replace(',','.'),n=Number(s),m=document.getElementById('txmsg');
     if(s===''||!isFinite(n)||n<0||n>30){m.className='msg err';m.textContent='Informe um número de 0 a 30.';return true}
     n=Math.round(n*100)/100;
-    db.doc('config/pagamento').set({taxa:n}).then(function(){TAXA_PCT=n;m.className='msg ok';m.textContent='Salvo: '+fmtQ(n)+'%.'}).catch(function(){m.className='msg err';m.textContent='Não foi possível salvar. Verifique a conexão e as regras do Firebase para config/pagamento.'});
+    db.doc('config/pagamento').set(cfgPag({taxa:n})).then(function(){TAXA_PCT=n;toast('Taxa de serviço salva: '+fmtQ(n)+'%',2500)}).catch(function(){m.className='msg err';m.textContent='Não foi possível salvar. Verifique a conexão e as regras do Firebase para config/pagamento.'});
     return true}
   return false;
 }
@@ -2798,7 +2799,7 @@ function fechamentoView(){
   '<div class="item"><b>Contado</b><b>'+brl(cont)+'</b></div>'+
   '<div class="item" style="border:0;padding-bottom:0"><b>Diferença</b><b class="gt">'+dl+'</b></div></div>'+
   '<button type="button" class="link" data-cx="recontar" style="margin-top:6px">Contar de novo</button>'+mv+'</div>'+
-  '<div><div class="card"><p class="muted">Recebido na noite</p><div class="total">'+brl(r.total)+'</div></div><h2>Por forma de pagamento</h2><div class="card">'+methodRows(r.byM,r.total)+'</div>'+
+  '<div><div class="card"><p class="muted">Recebido na noite</p><div class="total">'+brl(r.total)+'</div></div><h2>Por forma de pagamento</h2><div class="card">'+methodRows(r.byM,r.total)+'</div>'+maqCardHtml(r.byM,r.total)+
   '<div class="card" style="margin-top:16px"><label for="fcf">Deixar na gaveta para a próxima noite (R$)</label><input id="fcf" type="text" inputmode="decimal" autocomplete="off" value="'+fmtIn(fica)+'"><p class="muted" style="margin-top:8px" id="fcret">'+fcRetTxt(cont,fica)+'</p></div>'+
   '<button class="danger" data-cx="fim" data-label="Fechar caixa e começar nova noite">Fechar caixa e começar nova noite</button><p class="muted" style="margin-top:8px">A noite vai para o Histórico com esta conferência, e os totais recomeçam do zero.</p><div class="msg" id="fcmsg" role="alert"></div></div></div>';
 }
@@ -2841,7 +2842,7 @@ async function cxAcao(b){
     if(fica===null)return back('Informe quanto fica na gaveta, como 150,00.');
     if(fica>cont+0.004)return back('Não dá para deixar mais do que foi contado.');
     b.disabled=true;var ts=Date.now();
-    var a={id:nightId,since:(night&&night.since)||(payments.length?payments[payments.length-1].ts:ts),end:ts,total:r.total,count:payments.length,fundo:r.fundo,suprimentos:r.sup,sangrias:r.san,esperado:r.esperado,contado:cont,diferenca:r2(cont-r.esperado),fica:fica,obs:fc.obs||'',movs:JSON.stringify(r.movs)};
+    var a={id:nightId,since:(night&&night.since)||(payments.length?payments[payments.length-1].ts:ts),end:ts,total:r.total,count:payments.length,fundo:r.fundo,suprimentos:r.sup,sangrias:r.san,esperado:r.esperado,contado:cont,diferenca:r2(cont-r.esperado),fica:fica,obs:fc.obs||'',movs:JSON.stringify(r.movs),maqDeb:MAQ['Débito'],maqCred:MAQ['Crédito'],maqPix:MAQ.Pix,taxasMaq:maqTotal(r.byM),liquido:r2(r.total-maqTotal(r.byM))};
     METHODS.forEach(function(m,i){a[MK[i]]=r.byM[i]});
     try{await db.doc('noites/'+nightId).set(a);await db.doc('config/noite').set({id:'n'+ts,since:ts,aberto:0,sugFundo:fica})}catch(e){return back('Não foi possível fechar. Verifique a conexão e tente de novo.')}
     logAudit('fechar-caixa',{esperado:r.esperado,contado:cont,diferenca:a.diferenca,fica:fica});
@@ -3033,6 +3034,36 @@ document.addEventListener('click',function(ev){
   amSel=b.dataset.am;document.querySelectorAll('[data-am]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
   var w=document.getElementById('amotw');if(w){w.hidden=amSel!=='Outro';if(amSel==='Outro'){var a=document.getElementById('amot');if(a)a.focus()}}
   var m=document.getElementById('msg');if(m&&m.classList.contains('err')){m.className='msg';m.textContent=''}
+});
+/* ===== Taxas da maquininha ===== */
+var MAQ={'Dinheiro':0,'Pix':0,'Débito':0.89,'Crédito':3.09};
+function cfgPag(o){return Object.assign({taxa:TAXA_PCT,maqDeb:MAQ['Débito'],maqCred:MAQ['Crédito'],maqPix:MAQ.Pix},o)}
+function maqRates(n){return n&&n.maqDeb!=null?{'Dinheiro':0,'Pix':Number(n.maqPix)||0,'Débito':Number(n.maqDeb)||0,'Crédito':Number(n.maqCred)||0}:MAQ}
+function maqTotal(byM,n){var R=maqRates(n),t=0;METHODS.forEach(function(m,i){t=r2(t+r2((byM[i]||0)*(R[m]||0)/100))});return t}
+function maqCardHtml(byM,total,n){
+  if(!total)return '';
+  var R=maqRates(n),rows='';
+  METHODS.forEach(function(m,i){var p=R[m]||0;if(!p||!byM[i])return;rows+='<div class="item"><span>'+m+' · '+fmtQ(p)+'% de '+brl(byM[i])+'</span><b class="neg">− '+brl(r2(byM[i]*p/100))+'</b></div>'});
+  var tx=maqTotal(byM,n);
+  return '<h2>Taxas da maquininha</h2><div class="card">'+(rows||'<p class="muted" style="margin-bottom:8px">Nenhum pagamento com taxa.</p>')+
+  '<div class="item"><span>Total de taxas</span><b>'+brl(tx)+'</b></div><div class="item" style="border:0;padding-bottom:0"><b>Líquido após taxas</b><b class="gt">'+brl(r2(total-tx))+'</b></div>'+
+  (n&&n.maqDeb==null?'<p class="muted" style="margin-top:8px">Calculado com as taxas de hoje, porque esta noite foi fechada antes de as taxas serem cadastradas.</p>':'')+'</div>';
+}
+function maqCfgHtml(){
+  function f(id,lab,m){return '<div><label for="'+id+'">'+lab+' (%)</label><input id="'+id+'" type="text" inputmode="decimal" autocomplete="off" value="'+fmtQ(MAQ[m])+'"></div>'}
+  return '<section class="sec"><h2>Taxas da maquininha</h2><p class="muted" style="margin:0 0 10px">Usadas para mostrar o valor líquido em Pagamentos da noite, no Fechamento do caixa e no Histórico.</p><div class="card"><div class="row3">'+f('mqd','Débito','Débito')+f('mqc','Crédito','Crédito')+f('mqp','Pix','Pix')+'</div>'+
+  '<button type="button" class="submit" data-maqsave="1" style="margin:14px 0 0">Salvar taxas</button><div class="msg" id="mqmsg" role="alert"></div></div></section>';
+}
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-maqsave]');if(!b)return;
+  var m=document.getElementById('mqmsg'),ids={mqd:'Débito',mqc:'Crédito',mqp:'Pix'},nv={},bad='';
+  Object.keys(ids).forEach(function(id){var t=String(document.getElementById(id).value).trim().replace(',','.'),n=t===''?0:Number(t);if(!isFinite(n)||n<0||n>20)bad=ids[id];else nv[ids[id]]=Math.round(n*100)/100});
+  if(bad){m.className='msg err';m.textContent='Taxa de '+bad+' inválida. Use um número de 0 a 20, como 0,89.';return}
+  if(!db){m.className='msg err';m.textContent='Sem conexão com o armazenamento compartilhado.';return}
+  b.disabled=true;
+  db.doc('config/pagamento').set(cfgPag({maqDeb:nv['Débito'],maqCred:nv['Crédito'],maqPix:nv.Pix})).then(function(){
+    MAQ['Débito']=nv['Débito'];MAQ['Crédito']=nv['Crédito'];MAQ.Pix=nv.Pix;b.disabled=false;m.className='msg';m.textContent='';toast('Taxas salvas: débito '+fmtQ(nv['Débito'])+'%, crédito '+fmtQ(nv['Crédito'])+'%, Pix '+fmtQ(nv.Pix)+'%',3000);
+  }).catch(function(){b.disabled=false;m.className='msg err';m.textContent='Não foi possível salvar. Verifique a conexão.'});
 });
 window.addEventListener('hashchange',route);init();
 </script>
