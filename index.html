@@ -466,6 +466,17 @@ body[data-view="home"] main{max-width:1120px}
 @media (max-width:639px){.hm-art{position:absolute;top:18px;right:16px;width:78px}.hm-h{padding-right:70px}.hm-logo{border-radius:16px}.hm-quick{display:none}.hm-h{font-size:clamp(2.2rem,10vw,3.4rem)}}
 @media (pointer:coarse),(max-width:639px){.hc-k{display:none}}
 @media (max-width:380px){.hm-hero{padding:22px 18px 56px}.hm-quick{width:84px;height:84px;font-size:.9rem;right:-18px}.hc-t{font-size:1.55rem}}
+
+/* ===== Gráfico de colunas: formas de pagamento ===== */
+.mcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;padding:4px 2px 0}
+.mcol{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;text-align:center}
+.mcol .mv{font-size:.82rem;font-weight:800;color:var(--ink);line-height:1.15;white-space:nowrap}
+.mtrack{position:relative;width:100%;max-width:74px;height:170px;border-radius:10px 10px 4px 4px;background:rgba(0,48,112,.07);display:flex;align-items:flex-end;overflow:hidden}
+.mtrack i{display:block;width:100%;border-radius:10px 10px 4px 4px;transition:height .5s cubic-bezier(.2,.7,.2,1)}
+.mcol .ml{display:flex;align-items:center;gap:5px;font-size:.9rem;font-weight:700;color:var(--ink)}
+.mcol .ml i{width:10px;height:10px;border-radius:3px;flex:none}
+.mcol .mp{color:var(--muted);font-weight:600;margin-top:-4px}
+@media (max-width:420px){.mcols{gap:6px}.mcol .mv{font-size:.72rem;white-space:normal}.mtrack{height:140px}.mcol .ml{font-size:.8rem}.mcol .ml i{display:none}}
 </style>
 </head>
 <body>
@@ -699,10 +710,7 @@ function itemsHtml(){
 }
 function pagamentos(){
   var t=sum(payments);
-  var rows=METHODS.map(function(m){
-    var s=sum(payments.filter(function(e){return e.method===m})), pc=t?Math.round(s/t*100):0;
-    return '<div class="method"><div><span>'+m+'</span><b>'+brl(s)+'</b></div><div class="bar"><i style="width:'+pc+'%"></i></div></div>';
-  }).join('');
+  var rows=methodRows(METHODS.map(function(m){return sum(payments.filter(function(e){return e.method===m}))}),t);
   var since=night&&night.since?night.since:(payments.length?payments[payments.length-1].ts:null);
   var sub=since?'Desde '+new Date(since).toLocaleDateString('pt-BR')+' às '+hm(since)+' · ':'';
   app.innerHTML='<div class="top"><button class="link" data-go="caixa">Voltar ao caixa</button></div>'+
@@ -729,8 +737,12 @@ function allNights(){
   }
   return a;
 }
-function methodRows(m,total){return METHODS.map(function(n,i){var p=total?Math.round(m[i]/total*100):0;
-  return '<div class="method"><div><span>'+n+' · '+p+'%</span><b>'+brl(m[i])+'</b></div><div class="bar"><i style="width:'+p+'%"></i></div></div>'}).join('')}
+var MCOL={'Dinheiro':'#1B7A4B','Pix':'#1FA9A0','Débito':'#1F5FBF','Crédito':'#E0A800'};
+function methodRows(m,total){
+  var mx=Math.max.apply(null,m.concat([0]));
+  return '<div class="mcols" role="img" aria-label="Total por forma de pagamento: '+METHODS.map(function(n,i){return n+' '+brl(m[i])}).join(', ')+'">'+
+  METHODS.map(function(n,i){var p=total?Math.round(m[i]/total*100):0,h=mx?Math.max(m[i]/mx*100,m[i]>0?3:0):0,c=MCOL[n]||'var(--accent)';
+    return '<div class="mcol" aria-hidden="true"><b class="mv">'+brl(m[i])+'</b><div class="mtrack"><i style="height:'+h.toFixed(1)+'%;background:'+c+'"></i></div><span class="ml"><i style="background:'+c+'"></i>'+n+'</span><small class="mp">'+p+'%</small></div>'}).join('')+'</div>'}
 function roItems(arr,ok){
   if(!ok)return '<p class="muted">Carregando pagamentos…</p>';
   if(!arr.length)return '<p class="muted">Nenhum pagamento nesta noite.</p>';
