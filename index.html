@@ -89,13 +89,19 @@ select{margin-top:4px}
 @media (hover:hover){.fab:hover .lab{opacity:1}}
 .seg.s3{grid-template-columns:repeat(3,1fr)}
 .seg.s4{grid-template-columns:repeat(4,1fr)}.seg.s4 button{padding:12px 4px;font-size:.9rem}
+.seg.s5{grid-template-columns:repeat(5,1fr)}.seg.s5 button{padding:12px 2px;font-size:.88rem}
+.gsum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}.gsum .card{padding:14px}.gsum small{display:block;color:var(--muted);font-weight:600}.gsum b{display:block;font-size:1.45rem;margin-top:4px}.gsum .gs{font-size:.85rem;color:var(--muted);margin-top:2px}
+.gval{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.gval>div{padding:8px 10px;border-radius:8px;background:rgba(0,48,112,.06)}.gval small{display:block;color:var(--muted);font-size:.8rem}.gval b{font-size:1.05rem}
+.dzero{opacity:.6}.sech{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.sech small{color:var(--muted);font-weight:600}
+.gtot{margin-top:4px;font-weight:600}
+@media (max-width:520px){.gsum{grid-template-columns:1fr 1fr}.gsum .card:last-child{grid-column:1/-1}.gsum b{font-size:1.2rem}.seg.s5 button{font-size:.72rem;padding:10px 1px}}
 .frow{display:grid;grid-template-columns:1fr 78px auto auto;gap:6px;align-items:center;margin-bottom:8px}.frow select,.frow input{width:100%;padding:10px;border:1.5px solid rgba(0,48,112,.4);border-radius:8px;background:var(--field);font-size:1rem}.fu{font-size:.85rem;color:var(--muted)}
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.acts .chip{padding:11px 4px;font-size:.95rem}
 .stq{text-align:right}.stq b{font-size:1.6rem;line-height:1}.item .stq small{display:inline}
 .panel{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.panel input[type=text]{margin-bottom:8px}.panel .obs{margin-top:0}
 .irow{padding:10px 0;border-bottom:1px solid var(--line)}.irow:last-child{border-bottom:0}
 .irow>input,.irow .sub input{width:100%;padding:10px;border:1.5px solid rgba(0,48,112,.4);border-radius:8px;background:var(--field);font-size:1rem}
-.irow .sub{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;margin-top:6px;align-items:center}
+.irow .sub{display:grid;grid-template-columns:1fr 1fr 1fr 1fr auto;gap:8px;margin-top:6px;align-items:center}
 .sub2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px}
 input[type=search]{width:100%;padding:14px;border:1.5px solid rgba(0,48,112,.4);border-radius:10px;background:var(--field);color:inherit;font-size:1.1rem}
 .lft{display:flex;align-items:center;gap:12px;min-width:0}.pth{width:54px;height:72px;object-fit:contain;flex:none}
@@ -659,7 +665,7 @@ function home(){
   hmCard('mesas',2,'Mesas','Veja e feche as mesas do salão.','',''):
   hmCard('caixa',2,'Controle de caixa','Abertura, recebimentos, sangria e fechamento.','','')+
   hmCard('cozinha',3,'Cozinha','Fila de comandas e pedidos prontos.','','<span class="hc-n" id="hn-cozinha"></span>')+
-  hmCard('estoque',4,'Controle de estoque','Entradas, saídas e itens em falta.','','','wide');
+  hmCard('estoque',4,'Controle de estoque','Trailer, estoque geral e itens em falta.','','','wide');
  app.innerHTML='<div class="hm">'+hero+'<div class="hm-grid'+(g?' solo':'')+'">'+feat+cards+'</div><div class="hm-foot">'+offlineNote()+'</div></div>';
  homeLive();
 }
@@ -1376,14 +1382,14 @@ function fichasHtml(){
 }
 function isLow(it){return it.min>0&&(stock[it.id]||0)<=it.min}
 function saveItems(){if(!db)return;try{db.doc('config/estoque').set({json:JSON.stringify(items)})}catch(e){}}
-function segS(){return '<div class="seg s4">'+[['estoque','Estoque'],['hist','Histórico'],['itens','Itens'],['fichas','Fichas']].map(function(t){return '<button data-st="'+t[0]+'" aria-current="'+(stTab===t[0]?'page':'false')+'">'+t[1]+'</button>'}).join('')+'</div>'}
+function segS(){return '<div class="seg s5">'+[['estoque','Trailer'],['geral','Geral'],['hist','Histórico'],['itens','Itens'],['fichas','Fichas']].map(function(t){return '<button data-st="'+t[0]+'" aria-current="'+(stTab===t[0]?'page':'false')+'">'+t[1]+'</button>'}).join('')+'</div>'}
 var stSearch='';
 function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
 function stCard(it){
   var q=stock[it.id]||0,op=openS&&openS.id===it.id?openS.type:'',lab={in:'Quantidade que entrou',out:'Quantidade que saiu',set:'Quantidade contada agora'}[op];
   var acts=['in','out','set'].map(function(t){return '<button type="button" class="chip" data-sa="'+esc(it.id)+'" data-t="'+t+'" aria-pressed="'+(op===t)+'">'+TL[t]+'</button>'}).join('');
   var panel=op?'<div class="panel"><label for="sq">'+lab+' ('+esc(it.unit)+')</label><input id="sq" type="text" inputmode="decimal" autocomplete="off" value="'+esc(stQty)+'">'+(op==='in'?'<label for="sp" style="margin-top:10px">Valor pago (R$), opcional</label><input id="sp" type="text" inputmode="decimal" autocomplete="off" placeholder="Total da compra" value="'+esc(stPaid)+'"><small class="muted">'+(it.cost>0?'Custo atual: '+brl(it.cost)+' por '+esc(it.unit)+'. ':'Sem custo cadastrado. ')+'Informe o total pago para atualizar o custo médio; deixe vazio para não alterar.</small>':'')+'<input class="obs" id="sn" type="text" placeholder="Observação (opcional)" value="'+esc(stNote)+'"><button class="submit" data-sok="1" style="margin-top:10px">Confirmar '+TL[op].toLowerCase()+'</button><div class="msg" id="smsg" role="status"></div></div>':'';
-  return '<div class="card" style="margin-bottom:10px"><div class="item" style="border:0;padding:0"><div class="lft">'+(itemImg(it)?'<img class="pth" src="'+itemImg(it)+'" alt="" loading="lazy">':'')+'<div><b>'+esc(it.name)+'</b>'+(isLow(it)?'<span class="tag">baixo</span>':'')+'<small>'+(it.min>0?'Mínimo '+fmtQ(it.min)+' '+esc(it.unit):'Sem mínimo definido')+'</small></div></div><div class="stq"><b>'+fmtQ(q)+'</b> <small>'+esc(it.unit)+'</small></div></div><div class="acts">'+acts+'</div>'+panel+'</div>';
+  return '<div class="card" style="margin-bottom:10px"><div class="item" style="border:0;padding:0"><div class="lft">'+(itemImg(it)?'<img class="pth" src="'+itemImg(it)+'" alt="" loading="lazy">':'')+'<div><b>'+esc(it.name)+'</b>'+(isLow(it)?'<span class="tag">baixo</span>':'')+'<small>'+(it.min>0?'Mínimo '+fmtQ(it.min)+' '+esc(it.unit):'Sem mínimo definido')+((dep[it.id]||0)>0?' · Geral: '+fmtQ(dep[it.id])+' '+esc(it.unit):'')+'</small></div></div><div class="stq"><b>'+fmtQ(q)+'</b> <small>'+esc(it.unit)+'</small></div></div><div class="acts">'+acts+'</div>'+panel+'</div>';
 }
 function stockList(){
   var terms=norm(stSearch).split(/\s+/).filter(Boolean),low=items.filter(isLow).length,h='',any=false;
@@ -1404,15 +1410,15 @@ function histHtml(){
   if(!movs.length)return '<div class="note">Nenhuma movimentação registrada ainda.</div>';
   return '<div class="card">'+movs.map(function(m){
     var sg=m.delta>0?'+':(m.delta<0?'−':''),d=new Date(m.ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hm(m.ts);
-    return '<div class="item"><div><b>'+esc(m.name)+'</b><small>'+TL[m.type]+(m.type==='set'?' (contado '+fmtQ(m.qty)+')':'')+' · '+d+(m.paid>0?' · pago '+brl(m.paid):'')+(m.note?' · '+esc(m.note):'')+'</small></div><b class="'+(m.delta>0?'up':m.delta<0?'down':'')+'">'+sg+fmtQ(Math.abs(m.delta))+' '+esc(m.unit||'')+'</b></div>';
+    return '<div class="item"><div><b>'+esc(m.name)+'</b><small>'+(TL[m.type]||m.type)+(m.type==='set'||m.type==='dset'?' (contado '+fmtQ(m.qty)+')':'')+' · '+d+(m.paid>0?' · pago '+brl(m.paid):'')+(m.note?' · '+esc(m.note):'')+'</small></div><b class="'+(m.delta>0?'up':m.delta<0?'down':'')+'">'+sg+fmtQ(Math.abs(m.delta))+' '+esc(m.unit||'')+'</b></div>';
   }).join('')+'</div><p class="muted" style="margin-top:8px">Últimas 100 movimentações.</p>';
 }
 function itensHtml(){
-  var h='<div class="card" style="margin-bottom:12px"><label for="xn">Novo item</label><input id="xn" type="text" placeholder="Nome" autocomplete="off"><div class="sub2"><select id="xu" aria-label="Unidade"><option>un</option><option>kg</option><option>L</option><option>cx</option></select><select id="xc" aria-label="Categoria">'+ST_CATS.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select></div><button class="submit" id="xadd">Adicionar item</button></div><p class="muted">Defina o mínimo para receber o aviso "baixo". Deixe vazio para não avisar. O custo (R$ por unidade, ex.: por kg) é usado na ficha técnica.</p>';
+  var h='<div class="card" style="margin-bottom:12px"><label for="xn">Novo item</label><input id="xn" type="text" placeholder="Nome" autocomplete="off"><div class="sub2"><select id="xu" aria-label="Unidade"><option>un</option><option>kg</option><option>L</option><option>cx</option></select><select id="xc" aria-label="Categoria">'+ST_CATS.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select></div><button class="submit" id="xadd">Adicionar item</button></div><p class="muted">Defina o mínimo para receber o aviso "baixo". Deixe vazio para não avisar. O custo (R$ por unidade, ex.: por kg) é usado na ficha técnica. A venda (R$ por unidade) é usada no estoque geral para calcular quanto o estoque vai gerar; se ficar vazia, usa o preço do cardápio da bebida ligada.</p>';
   h+='<div class="secs">';
   ST_CATS.forEach(function(c){
     var l=items.filter(function(i){return i.cat===c});
-    h+='<section class="sec"><h2>'+c+'</h2><div class="card">'+(l.length?l.map(function(it){return '<div class="irow"><input type="text" value="'+esc(it.name)+'" data-xid="'+esc(it.id)+'" data-xf="name" aria-label="Nome"><div class="sub"><input type="text" value="'+esc(it.unit)+'" data-xid="'+esc(it.id)+'" data-xf="unit" aria-label="Unidade"><input type="text" inputmode="decimal" value="'+(it.min>0?fmtQ(it.min):'')+'" placeholder="Mínimo" data-xid="'+esc(it.id)+'" data-xf="min" aria-label="Estoque mínimo"><input type="text" inputmode="decimal" value="'+(it.cost>0?fmtIn(it.cost):'')+'" placeholder="Custo R$" data-xid="'+esc(it.id)+'" data-xf="cost" aria-label="Custo por unidade em reais"><button class="rm" data-xdel="'+esc(it.id)+'" data-label="Excluir">Excluir</button></div></div>'}).join(''):'<p class="muted">Sem itens.</p>')+'</div></section>';
+    h+='<section class="sec"><h2>'+c+'</h2><div class="card">'+(l.length?l.map(function(it){return '<div class="irow"><input type="text" value="'+esc(it.name)+'" data-xid="'+esc(it.id)+'" data-xf="name" aria-label="Nome"><div class="sub"><input type="text" value="'+esc(it.unit)+'" data-xid="'+esc(it.id)+'" data-xf="unit" aria-label="Unidade"><input type="text" inputmode="decimal" value="'+(it.min>0?fmtQ(it.min):'')+'" placeholder="Mínimo" data-xid="'+esc(it.id)+'" data-xf="min" aria-label="Estoque mínimo"><input type="text" inputmode="decimal" value="'+(it.cost>0?fmtIn(it.cost):'')+'" placeholder="Custo R$" data-xid="'+esc(it.id)+'" data-xf="cost" aria-label="Custo por unidade em reais"><input type="text" inputmode="decimal" value="'+(it.pv>0?fmtIn(it.pv):'')+'" placeholder="'+(function(){var sp=salePrice(it);return sp.auto?'Venda auto '+fmtIn(sp.v):'Venda R$'})()+'" data-xid="'+esc(it.id)+'" data-xf="pv" aria-label="Preço de venda por unidade em reais"><button class="rm" data-xdel="'+esc(it.id)+'" data-label="Excluir">Excluir</button></div></div>'}).join(''):'<p class="muted">Sem itens.</p>')+'</div></section>';
   });
   h+='</div>';
   return h;
@@ -1420,9 +1426,9 @@ function itensHtml(){
 function ensureMovs(){if(movsUnsub||!db)return;movsUnsub=db.collection('movs').orderBy('ts','desc').limit(100).onSnapshot(function(sn){movs=sn.docs.map(function(d){var x=d.data();x.id=d.id;return x});movsOk=true;if(view==='estoque'&&stTab==='hist')estoque()},function(){movsOk=true})}
 function estoque(){
   var ae=document.activeElement&&document.activeElement.id;
-  app.innerHTML=backBtn('','Voltar')+'<h1>Controle de estoque</h1><p class="muted">Itens principais do restaurante.</p>'+offlineNote()+segS()+'<div style="margin-top:14px">'+(stTab==='hist'?histHtml():stTab==='itens'?itensHtml():stTab==='fichas'?fichasHtml():stockHtml())+'</div>';
+  app.innerHTML=backBtn('','Voltar')+'<h1>Controle de estoque</h1><p class="muted">'+(stTab==='geral'?'Estoque geral: tudo que foi comprado e ainda não foi levado para o trailer.':'Itens principais do restaurante.')+'</p>'+offlineNote()+segS()+'<div style="margin-top:14px">'+(stTab==='geral'?geralHtml():stTab==='hist'?histHtml():stTab==='itens'?itensHtml():stTab==='fichas'?fichasHtml():stockHtml())+'</div>';
   if(stTab==='hist')ensureMovs();
-  if(ae==='sq'||ae==='sn'||ae==='sp'||ae==='stq'||ae==='fchq'){var e=document.getElementById(ae);if(e){e.focus();try{e.setSelectionRange(1e4,1e4)}catch(x){}}}
+  if(['sq','sn','sp','stq','fchq','dq','dk','dp','dv','dn','dsq'].indexOf(ae)>-1){var e=document.getElementById(ae);if(e){e.focus();try{e.setSelectionRange(1e4,1e4)}catch(x){}}}
 }
 async function confirmMove(b){
   var msg=document.getElementById('smsg'),it=items.filter(function(x){return x.id===openS.id})[0];
@@ -1447,7 +1453,8 @@ async function confirmMove(b){
 }
 function handleStock(b){
   var d=b.dataset;
-  if(d.st){stTab=d.st;openS=null;estoque();return true}
+  if(d.st){stTab=d.st;openS=null;depOpen=null;estoque();return true}
+  if(handleGeral(b))return true;
   if(d.sa){openS=openS&&openS.id===d.sa&&openS.type===d.t?null:{id:d.sa,type:d.t};stQty='';stNote='';stPaid='';estoque();var q=document.getElementById('sq');if(q)q.focus();return true}
   if(d.sok){confirmMove(b);return true}
   if(d.fcard){fcard=fcard===d.fcard?'':d.fcard;estoque();return true}
@@ -1470,10 +1477,121 @@ function editItem(t,d){
   var it=items.filter(function(x){return x.id===d.xid})[0];if(!it)return;
   if(d.xf==='name'){var v=t.value.trim();if(v)it.name=v;else t.value=it.name}
   else if(d.xf==='unit'){var u=t.value.trim();if(u)it.unit=u;else t.value=it.unit}
+  else if(d.xf==='pv'){var rv=t.value.trim(),vv=rv===''?0:parseValue(rv);if(vv===null){t.value=it.pv>0?fmtIn(it.pv):'';return}it.pv=vv;t.value=vv>0?fmtIn(vv):''}
   else if(d.xf==='cost'){var rc=t.value.trim(),cv=rc===''?0:parseValue(rc);if(cv===null){t.value=it.cost>0?fmtIn(it.cost):'';return}it.cost=cv;t.value=cv>0?fmtIn(cv):''}
   else{var raw=t.value.trim(),m=raw===''?0:parseQty(raw);if(m===null){t.value=it.min>0?fmtQ(it.min):'';return}it.min=m;t.value=m>0?fmtQ(m):''}
   saveItems();syncFichaItem(it);
 }
+
+/* ===== Estoque geral (depósito): comprado e ainda não levado para o trailer =====
+   Quantidade guardada no campo "dep" do mesmo documento estoque/{id} (o campo "qty" é o trailer). */
+var dep={},depOpen=null,dQty='',dPk='',dPaid='',dPv='',dNote='',dMsg='',dSearch='',dAll=false;
+TL.dcompra='Compra (estoque geral)';TL.dtr='Levado ao trailer';TL.dset='Contagem (estoque geral)';
+function salePrice(it){
+  if(it.pv>0)return {v:it.pv,auto:false};
+  var l=[];menu.forEach(function(m){var r=fRows(fKey('m',m.id));if(m.price>0&&r.length===1&&r[0].i===it.id&&r[0].q>0)l.push(m.price/r[0].q)});
+  return l.length?{v:r2(mean(l)),auto:true}:{v:0,auto:false};
+}
+function depInc(id,o){
+  var ref=db.doc('estoque/'+id);
+  if(typeof ref.inc==='function')return Object.keys(o).reduce(function(p,k){return p.then(function(){return ref.inc(k,o[k])})},Promise.resolve());
+  var d={};Object.keys(o).forEach(function(k){d[k]=firebase.firestore.FieldValue.increment(o[k])});return ref.set(d,{merge:true});
+}
+function depTot(list){
+  var t={custo:0,venda:0,lucroC:0,lucroV:0,semC:0,semV:0,n:0,itens:0};
+  list.forEach(function(it){var q=dep[it.id]||0;if(q<=0)return;t.itens++;t.n+=q;var c=it.cost>0?it.cost:0,v=salePrice(it).v;
+    if(c)t.custo+=q*c;else t.semC++;if(v)t.venda+=q*v;else t.semV++;if(c&&v){t.lucroC+=q*c;t.lucroV+=q*v}});
+  t.custo=r2(t.custo);t.venda=r2(t.venda);t.lucro=r2(t.lucroV-t.lucroC);t.margem=t.lucroV>0?t.lucro/t.lucroV:0;return t;
+}
+function geralResumo(){
+  var t=depTot(items);
+  var h='<div class="gsum">'+
+    '<div class="card"><small>Valor investido</small><b>'+brl(t.custo)+'</b><div class="gs">pelo custo de compra</div></div>'+
+    '<div class="card"><small>Vai gerar em vendas</small><b>'+brl(t.venda)+'</b><div class="gs">pelo preço de venda</div></div>'+
+    '<div class="card"><small>Lucro bruto previsto</small><b class="'+(t.lucro>0?'up':t.lucro<0?'down':'')+'">'+brl(t.lucro)+'</b><div class="gs">'+(t.lucroV>0?'margem '+pct(t.margem):'—')+'</div></div></div>';
+  h+='<p class="muted" style="margin:0 0 8px">'+(t.itens?'Itens no estoque geral: '+t.itens+' ('+fmtQ(r3(t.n))+' unidades/medidas).':'Nenhum item no estoque geral ainda. Use “Compra” para registrar o que chegou.')+'</p>';
+  var w=[];if(t.semC)w.push(plural(t.semC,'item sem custo','itens sem custo'));if(t.semV)w.push(plural(t.semV,'item sem preço de venda','itens sem preço de venda'));
+  if(w.length)h+='<div class="note" style="margin:0 0 12px"><b>'+w.join(' e ')+'.</b> Eles ficam fora dos totais correspondentes (e do lucro). Informe o custo ao registrar a compra (valor pago) e o preço de venda no próprio item ou na aba Itens.</div>';
+  return h;
+}
+function depCard(it){
+  var q=dep[it.id]||0,c=it.cost>0?it.cost:0,sp=salePrice(it),op=depOpen&&depOpen.id===it.id?depOpen.type:'';
+  var lab={dcompra:'Compra',dtr:'Levar ao trailer',dset:'Contagem'};
+  var acts=['dcompra','dtr','dset'].map(function(t){return '<button type="button" class="chip" data-da="'+esc(it.id)+'" data-t="'+t+'" aria-pressed="'+(op===t)+'">'+lab[t]+'</button>'}).join('');
+  var info=(c?'Custo '+brl(c)+'/'+esc(it.unit):'Sem custo')+' · '+(sp.v?'Venda '+brl(sp.v)+'/'+esc(it.unit)+(sp.auto?' (cardápio)':''):'Sem preço de venda')+' · No trailer: '+fmtQ(stock[it.id]||0);
+  var panel='';
+  if(op==='dcompra'){
+    panel='<div class="panel"><div class="sub2" style="margin:0"><div><label for="dq">Quantidade comprada</label><input id="dq" type="text" inputmode="decimal" autocomplete="off" value="'+esc(dQty)+'"></div><div><label for="dk">'+esc(it.unit)+' por fardo/caixa</label><input id="dk" type="text" inputmode="decimal" autocomplete="off" placeholder="opcional" value="'+esc(dPk)+'"></div></div>'+
+      '<small class="muted" id="dqt">'+depQtyTxt(it)+'</small>'+
+      '<label for="dp" style="margin-top:10px">Valor pago no total (R$)</label><input id="dp" type="text" inputmode="decimal" autocomplete="off" placeholder="Total da nota" value="'+esc(dPaid)+'">'+
+      '<small class="muted">Atualiza o custo médio do item (trailer + geral). Deixe vazio para manter '+(c?brl(c)+'/'+esc(it.unit):'sem custo')+'.</small>'+
+      '<label for="dv" style="margin-top:10px">Preço de venda por '+esc(it.unit)+' (R$)</label><input id="dv" type="text" inputmode="decimal" autocomplete="off" placeholder="'+(sp.auto?'Cardápio: '+fmtIn(sp.v):'ex.: 8,00')+'" value="'+esc(dPv)+'">';
+  }else if(op==='dtr'){
+    panel='<div class="panel"><label for="dq">Quantidade levada ao trailer ('+esc(it.unit)+')</label><input id="dq" type="text" inputmode="decimal" autocomplete="off" value="'+esc(dQty)+'"><small class="muted">Sai do estoque geral e entra no estoque do trailer. Há '+fmtQ(q)+' '+esc(it.unit)+' no geral.</small>';
+  }else if(op==='dset'){
+    panel='<div class="panel"><label for="dq">Quantidade contada agora no estoque geral ('+esc(it.unit)+')</label><input id="dq" type="text" inputmode="decimal" autocomplete="off" value="'+esc(dQty)+'">';
+  }
+  if(op)panel+='<input class="obs" id="dn" type="text" placeholder="Observação (opcional)" value="'+esc(dNote)+'"><button class="submit" data-dok="1" style="margin-top:10px">Confirmar '+lab[op].toLowerCase()+'</button><div class="msg" id="dmsg" role="status"></div></div>';
+  return '<div class="card'+(q>0||op?'':' dzero')+'" style="margin-bottom:10px"><div class="item" style="border:0;padding:0"><div class="lft">'+(itemImg(it)?'<img class="pth" src="'+itemImg(it)+'" alt="" loading="lazy">':'')+'<div><b>'+esc(it.name)+'</b><small>'+info+'</small></div></div><div class="stq"><b>'+fmtQ(q)+'</b> <small>'+esc(it.unit)+'</small></div></div>'+
+    (q>0?'<div class="gval"><div><small>Investido</small><b>'+(c?brl(r2(q*c)):'—')+'</b></div><div><small>Vai gerar</small><b>'+(sp.v?brl(r2(q*sp.v)):'—')+'</b></div></div>':'')+
+    '<div class="acts">'+acts+'</div>'+panel+'</div>';
+}
+function depQtyTxt(it){var a=parseQty(dQty),k=parseQty(dPk);if(a&&k)return a+' × '+fmtQ(k)+' = <b>'+fmtQ(r3(a*k))+' '+esc(it.unit)+'</b> entrando no estoque geral.';return 'Se informar '+esc(it.unit)+' por fardo/caixa, a quantidade é o número de fardos/caixas.'}
+function geralList(){
+  var terms=norm(dSearch).split(/\s+/).filter(Boolean),h='',any=false;
+  function hit(it){var n=norm(it.name+' '+it.cat+' '+it.unit);return terms.every(function(t){return n.indexOf(t)>-1})}
+  ST_CATS.forEach(function(c){
+    var l=items.filter(function(i){return i.cat===c&&hit(i)&&(dAll||terms.length||(dep[i.id]||0)>0||(depOpen&&depOpen.id===i.id))});if(!l.length)return;
+    any=true;var t=depTot(l);
+    h+='<section class="sec"><div class="sech"><h2>'+c+'</h2>'+(t.itens?'<small>'+brl(t.custo)+' → '+brl(t.venda)+'</small>':'')+'</div>'+l.map(depCard).join('')+'</section>';
+  });
+  if(!any)h+='<div class="note">'+(terms.length?'Nenhum item encontrado para “'+esc(dSearch.trim())+'”.':'O estoque geral está vazio. Toque em “Mostrar todos os itens” para registrar uma compra.')+'</div>';
+  return h;
+}
+function geralHtml(){
+  return geralResumo()+'<input id="dsq" type="search" placeholder="Pesquisar item (ex.: skol, batata)" autocomplete="off" value="'+esc(dSearch)+'" aria-label="Pesquisar item">'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button type="button" class="chip" data-dall="1" aria-pressed="'+dAll+'" style="padding:10px 14px">Mostrar todos os itens</button><button type="button" class="chip" data-st="itens" style="padding:10px 14px">Cadastrar item novo</button></div>'+
+    '<div class="msg ok" id="dsmsg" role="status">'+esc(dMsg)+'</div><div id="dlist" class="secs">'+geralList()+'</div>';
+}
+async function confirmDep(b){
+  var msg=document.getElementById('dmsg'),it=itemOf(depOpen.id),t=depOpen.type;
+  function fail(s){msg.className='msg err';msg.textContent=s}
+  if(!it)return;
+  var v=parseQty(dQty),cur=dep[it.id]||0;
+  if(v===null||(t!=='dset'&&v<=0))return fail(t==='dset'?'Informe a quantidade contada (pode ser 0).':'Informe uma quantidade maior que zero.');
+  var pk=null;if(t==='dcompra'&&dPk.trim()!==''){pk=parseQty(dPk);if(!pk)return fail('Quantidade por fardo/caixa inválida.');v=r3(v*pk)}
+  if(t==='dtr'&&v>cur+1e-9)return fail('O estoque geral só tem '+fmtQ(cur)+' '+it.unit+'. Use Contagem para corrigir o saldo.');
+  var paid=null,pv=null;
+  if(t==='dcompra'&&dPaid.trim()!==''){paid=parseValue(dPaid);if(paid===null)return fail('Valor pago inválido. Informe o total da compra ou deixe vazio.')}
+  if(t==='dcompra'&&dPv.trim()!==''){pv=parseValue(dPv);if(pv===null)return fail('Preço de venda inválido.')}
+  if(!db)return fail('Sem conexão com o armazenamento compartilhado.');
+  var delta=t==='dset'?r3(v-cur):t==='dtr'?-v:v;
+  b.disabled=true;
+  try{
+    await depInc(it.id,t==='dtr'?{dep:-v,qty:v}:{dep:delta});
+    await db.collection('movs').add({item:it.id,name:it.name,unit:it.unit,type:t,qty:v,delta:t==='dtr'?v:delta,note:(dNote.trim()||(t==='dcompra'&&pk?fmtQ(v/pk)+' × '+fmtQ(pk)+' '+it.unit:'')),paid:paid||0,ts:Date.now()});
+    var extra='',ch=false;
+    if(paid>0){var oc=it.cost>0?it.cost:0,bs=Math.max(cur,0)+Math.max(stock[it.id]||0,0),up=paid/v,nc=(oc>0&&bs>0)?(bs*oc+v*up)/(bs+v):up;nc=Math.round(nc*10000)/10000;it.cost=nc;ch=true;extra+=' Custo médio: '+brl(nc)+'/'+it.unit+'.'}
+    if(pv>0){it.pv=pv;ch=true}
+    if(ch){saveItems();syncFichaItem(it)}
+    dMsg=TL[t]+': '+it.name+' ('+(t==='dset'?'saldo '+fmtQ(v):(t==='dtr'?'−':'+')+fmtQ(v))+' '+it.unit+').'+extra;
+    depOpen=null;dQty='';dPk='';dPaid='';dPv='';dNote='';estoque();
+    setTimeout(function(){dMsg='';var e=document.getElementById('dsmsg');if(e)e.textContent=''},5000);
+  }catch(e){b.disabled=false;fail('Não foi possível registrar. Tente de novo.')}
+}
+function handleGeral(b){
+  var d=b.dataset;
+  if(d.da){depOpen=depOpen&&depOpen.id===d.da&&depOpen.type===d.t?null:{id:d.da,type:d.t};dQty='';dPk='';dPaid='';dPv='';dNote='';estoque();var q=document.getElementById('dq');if(q)q.focus();return true}
+  if(d.dok){confirmDep(b);return true}
+  if(d.dall){dAll=!dAll;estoque();return true}
+  return false;
+}
+document.addEventListener('input',function(ev){
+  var t=ev.target,id=t.id;
+  if(id==='dq'||id==='dk'){if(id==='dq')dQty=t.value;else dPk=t.value;var o=depOpen&&itemOf(depOpen.id),e=document.getElementById('dqt');if(o&&e)e.innerHTML=depQtyTxt(o)}
+  else if(id==='dp')dPaid=t.value;else if(id==='dv')dPv=t.value;else if(id==='dn')dNote=t.value;
+  else if(id==='dsq'){dSearch=t.value;var l=document.getElementById('dlist');if(l)l.innerHTML=geralList()}
+});
 
 /* ===== Fiado, conta impressa e reabrir conta ===== */
 var fiados=[],fiSel='',fiSearch='';
@@ -2574,7 +2692,7 @@ function handleAuth(b){
 function startApp(){
   if(started)return;started=true;var c=role==='caixa';
   if(c){
-    db.collection('estoque').onSnapshot(function(sn){stock={};sn.docs.forEach(function(d){stock[d.id]=Number(d.data().qty)||0});if(view==='estoque'&&stTab==='estoque')estoque();try{homeLive()}catch(e){}},function(){});
+    db.collection('estoque').onSnapshot(function(sn){stock={};dep={};sn.docs.forEach(function(d){var x=d.data()||{};stock[d.id]=Number(x.qty)||0;dep[d.id]=Number(x.dep)||0});if(view==='estoque'&&(stTab==='estoque'||(stTab==='geral'&&!(document.activeElement&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName)))))estoque();try{homeLive()}catch(e){}},function(){});
     db.doc('config/estoque').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(items)){try{items=JSON.parse(x.json)}catch(e){return}if(view==='estoque'&&stTab!=='itens')estoque()}}},function(){});
     db.doc('config/pin').onSnapshot(function(sn){pinApplyCfg(sn.exists?sn.data():null);if(PIN_VIEWS.indexOf(view)>-1&&(document.getElementById('pinpad')||document.getElementById('pinwait')||pinLocked()))render()},function(){if(pinCfg===null)pinCfg=false;if(PIN_VIEWS.indexOf(view)>-1&&document.getElementById('pinwait'))render()});
     db.collection('fiado').onSnapshot(function(sn){fiados=sn.docs.map(function(d){var x=d.data();return {id:d.id,tipo:x.tipo==='c'?'c':'d',cliente:String(x.cliente||''),ckey:x.ckey||fiKey(x.cliente||''),value:Number(x.value)||0,conta:x.conta||'',table:x.table||'',itens:x.itens||'',method:x.method||'',night:x.night||'',ts:x.ts||0,by:x.by||''}}).sort(function(a,b){return a.ts-b.ts});refreshContas()},function(){});
