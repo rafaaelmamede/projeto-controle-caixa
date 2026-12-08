@@ -483,6 +483,7 @@ body[data-view="home"] main{max-width:1120px}
 .mcol .ml i{width:10px;height:10px;border-radius:3px;flex:none}
 .mcol .mp{color:var(--muted);font-weight:600;margin-top:-4px}
 @media (max-width:420px){.mcols{gap:6px}.mcol .mv{font-size:.72rem;white-space:normal}.mtrack{height:140px}.mcol .ml{font-size:.8rem}.mcol .ml i{display:none}}
+.finbar{margin:6px 0 16px}.finbar .fey{display:block;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.finbar .seg{margin-top:6px}
 </style>
 </head>
 <body>
@@ -2441,6 +2442,7 @@ async function payConta(ev){
   b.disabled=false;
 }
 function render(){
+  if(/^#\/financeiro(\/|$)/.test(location.hash)){try{history.replaceState(null,'','#/'+finLast)}catch(e){location.hash='#/'+finLast;return}}
   var p=location.hash.replace('#/','').split('/');
   view=['caixa','pagamentos','historico','analise','noite','pedidos','mesas','cardapio','estoque','conta','cozinha','gastos','config','relatorio','receber','fechamento'].indexOf(p[0])>-1?p[0]:'';
   viewArg=decodeURIComponent(p[1]||'');
@@ -3177,8 +3179,10 @@ function notifyPed(){
 /* ===== Navegação: barra lateral no computador, barra inferior no celular ===== */
 var NAV_SVG={caixa:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M7 15h3M14 15h3"/>',mesas:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',pedidos:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',cozinha:'<path d="M4 11h16v2a7 7 0 0 1-7 7h-2a7 7 0 0 1-7-7z"/><path d="M8 4v3M12 3v4M16 4v3"/>',estoque:'<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>',pagamentos:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>',mais:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'};
 function navSvg(k){var s=NAV_SVG[k];if(!s){var f=document.querySelector(k==='sair'?'#fabout svg':'.fab[data-go="'+k+'"] svg');s=f?f.innerHTML:''}return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+s+'</svg>'}
+function finOf(v){if(v==='noite')return 'historico';return ['pagamentos','relatorio','historico','analise','gastos'].indexOf(v)>-1?v:''}
+var finLast='pagamentos';
 function navItems(){
-  if(role==='caixa')return {main:[['caixa','Caixa'],['mesas','Mesas'],['pedidos','Pedidos'],['cozinha','Cozinha']],more:[['estoque','Estoque'],['pagamentos','Pagamentos da noite'],['relatorio','Relatório da noite'],['historico','Histórico'],['analise','Análise semanal'],['gastos','Gastos'],['cardapio','Cardápio'],['config','Configurações']]};
+  if(role==='caixa')return {main:[['caixa','Caixa'],['mesas','Mesas'],['pedidos','Pedidos'],['cozinha','Cozinha']],more:[['estoque','Estoque'],['financeiro','Financeiro'],['cardapio','Cardápio'],['config','Configurações']]};
   if(role==='garcom')return {main:[['pedidos','Pedidos'],['mesas','Mesas'],['config','Ajustes']],more:[]};
   if(role==='cozinha')return {main:[['cozinha','Cozinha'],['config','Ajustes']],more:[]};
   return null;
@@ -3197,7 +3201,7 @@ function renderNav(){
   var I=navItems();
   if(!I||authState!=='ok'){n.hidden=true;document.body.classList.remove('hasnav');return}
   n.hidden=false;n.classList.remove('open');document.body.classList.add('hasnav');
-  var cur=view==='noite'?'historico':(view==='receber'||view==='conta'||view==='fechamento')?'caixa':view;
+  var cur=finOf(view)?'financeiro':(view==='receber'||view==='conta'||view==='fechamento')?'caixa':view;
   var sair=document.body.dataset.mode!=='local'?[['sair','Sair']]:[];
   function bt(it){var c=it[0]==='caixa'||it[0]==='mesas'||it[0]==='cozinha';return '<button type="button" class="nvi" '+(it[0]==='sair'?'data-out="1"':'data-go="'+it[0]+'"')+(cur===it[0]?' aria-current="page"':'')+'>'+navSvg(it[0])+'<span class="nl">'+it[1]+'</span>'+(c?'<span class="nb" id="nb-'+it[0]+'"></span>':'')+'</button>'}
   var main=I.main.slice(),more=I.more.slice();
@@ -3378,6 +3382,24 @@ function handleCanc(b){
   return false;
 }
 window.addEventListener('hashchange',route);init();
+
+/* ===== Financeiro: agrupa Pagamentos, Relatório, Histórico, Análise semanal e Gastos ===== */
+NAV_SVG.financeiro='<path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>';
+var FIN_TABS=[['pagamentos','Pagamentos'],['relatorio','Relatório'],['historico','Histórico'],['analise','Análise'],['gastos','Gastos']];
+try{var fl=localStorage.getItem('caixa:fin');if(FIN_TABS.some(function(t){return t[0]===fl}))finLast=fl}catch(e){}
+
+function finBar(){var c=finOf(view);return '<div class="finbar"><span class="fey">Financeiro</span><div class="seg s5" role="tablist" aria-label="Financeiro">'+FIN_TABS.map(function(t){return '<button type="button" data-go="'+t[0]+'" aria-current="'+(c===t[0]?'page':'false')+'">'+t[1]+'</button>'}).join('')+'</div></div>'}
+function finAddBar(){
+  if(role!=='caixa'||!finOf(view)||!app)return;
+  var old=app.querySelector(':scope > .finbar');if(old)old.remove();
+  var top=app.firstElementChild&&app.firstElementChild.classList.contains('top')?app.firstElementChild:null;
+  if(top)top.insertAdjacentHTML('afterend',finBar());else app.insertAdjacentHTML('afterbegin',finBar());
+  var c=finOf(view);if(c&&c!==finLast){finLast=c;try{localStorage.setItem('caixa:fin',c)}catch(e){}}
+}
+['pagamentos','relatorioView','historico','analise','gastosView','noiteView'].forEach(function(n){
+  var o=window[n];if(typeof o!=='function')return;
+  window[n]=function(){var r=o.apply(this,arguments);finAddBar();return r};
+});
 </script>
 </body>
 </html>
