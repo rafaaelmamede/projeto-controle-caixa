@@ -351,7 +351,28 @@ body[data-view=mes] main{max-width:960px}
 .qd{display:inline-block;font-size:.68rem;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:middle;white-space:nowrap}
 .qd-E{background:var(--accent);color:#fff}.qd-B{background:var(--yel);color:var(--accent)}.qd-Q{background:#CFE0F5;color:var(--accent)}.qd-C{background:#E2E5EA;color:#3a4250}
 .mvqd{margin-top:10px}.mvqd p{font-size:.85rem;margin-top:6px;color:var(--muted)}
-.rcv{margin-top:14px}.rcvr{margin-top:12px}.rcvr .card+.card,.rcvr form{margin-top:12px}
+.rcv{margin-top:14px}
+/* painel lateral de recebimento (computador) */
+@media (min-width:1024px){
+ body.rdon main{max-width:none!important;margin-right:min(500px,42vw)}
+ .rdraw{position:fixed;top:0;right:0;bottom:0;width:min(500px,42vw);z-index:40;background:var(--bg);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,48,112,.12);display:flex;flex-direction:column;animation:rdin .18s ease-out}
+ .rdhead{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+ .rdhead b{flex:1;font-size:1.15rem;color:var(--accent)}
+ .rdx{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer}
+ .rdx:hover{background:#fff}
+ .rdbody{flex:1;overflow:auto;padding:8px 20px 28px}
+ .rdbody .rcv{display:block!important}
+ .rdbody .rcvr{margin-top:12px!important}
+ .rdbody>.center{display:none}
+ .rdacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+ .rdacts .big{margin-top:0!important;font-size:.95rem!important;padding:12px!important}
+ .rdbg .mgrid{margin-top:4px}
+ .rdbg .tile.rdon{outline:3px solid var(--yel);outline-offset:2px}
+ .rdbg .rdvazio{margin-top:18px}
+}
+@keyframes rdin{from{transform:translateX(30px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.rdraw{animation:none}}
+.rcvr{margin-top:12px}.rcvr .card+.card,.rcvr form{margin-top:12px}
 details.card summary{cursor:pointer;font-weight:600}details.card[open] summary{margin-bottom:12px}
 @media (min-width:900px){body[data-view=receber] main{max-width:1040px}.rcv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}.rcvr{margin-top:0}}
 
@@ -3740,6 +3761,64 @@ function mvPag(R){
   document.addEventListener('focusout',hide);document.addEventListener('scroll',hide,true);
 })();
 var mvRz=0,mvLastW=0;window.addEventListener('resize',function(){clearTimeout(mvRz);mvRz=setTimeout(function(){if(view==='mes'){var w=mvW();if(Math.abs(w-mvLastW)>20)mesView()}},250)});
+
+/* ===== Painel lateral de recebimento (computador) ===== */
+var rdMQ=window.matchMedia?matchMedia('(min-width:1024px)'):{matches:false},rdPrev=location.hash,rdUser=0,rdIni='';
+function rdOn(){return rdMQ.matches&&role==='caixa'}
+function rdMark(){document.querySelectorAll('.rdbg .tile[data-fm]').forEach(function(t){var on=t.getAttribute('data-fm')===viewArg;t.classList.toggle('rdon',on);t.setAttribute('aria-current',on?'true':'false')})}
+function rdBg(){
+  return '<div class="rdbg">'+backBtn('caixa','Voltar ao caixa')+'<h1>Receber contas</h1><p class="muted">Escolha a mesa. O recebimento abre ao lado, e a lista continua aqui para fechar uma mesa atrás da outra.</p>'+
+    '<input id="fsq" type="search" inputmode="search" placeholder="Digite a mesa desejada" autocomplete="off" aria-label="Pesquisar mesa" value="'+esc(fSearch)+'" style="margin:14px 0 12px"><div class="mgrid" id="fgrid">'+fGrid()+'</div></div>';
+}
+function rdSujo(){
+  var d=document.getElementById('rdv'),v=document.getElementById('rval');
+  return !!((d&&d.value.trim())||chosen||(v&&v.value!==rdIni)||(rcv&&rcv.vEdit));
+}
+function rdFechar(){
+  if(rcv&&rcv.busy)return;
+  if(rdSujo()&&!confirm('Fechar o painel? O que você preencheu nesta conta vai ser descartado.'))return;
+  location.hash='#/receber';
+}
+var _rdView=receberView;
+receberView=function(){
+  document.body.classList.remove('rdon');
+  if(!rdOn()){if(!viewArg&&view==='receber'){location.hash='#/caixa';return}return _rdView.apply(this,arguments)}
+  if(!viewArg){rcv={key:'',busy:false};chosen=null;app.innerHTML=rdBg();finRd();return}
+  _rdView.apply(this,arguments);
+  var nodes=[].slice.call(app.childNodes),aside=document.createElement('aside'),body=document.createElement('div'),bg=document.createElement('div');
+  aside.className='rdraw';aside.setAttribute('aria-label','Receber conta');
+  var o=mesaData()[viewArg];
+  aside.innerHTML='<div class="rdhead"><b>Receber conta'+(o?' · '+esc(mesaLabel(o.table)):'')+'</b><button type="button" class="rdx" data-rdx="1" aria-label="Fechar painel" title="Fechar (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  body.className='rdbody';nodes.forEach(function(n){body.appendChild(n)});
+  var tp=body.querySelector('.top');if(tp)tp.parentNode.removeChild(tp);var ac=body.querySelectorAll('.rcvl>button.big');if(ac.length){var ra=document.createElement('div');ra.className='rdacts';ac.forEach(function(b){ra.appendChild(b)});var rf=body.querySelector('#rf');if(rf&&rf.nextSibling)rf.parentNode.insertBefore(ra,rf.nextSibling);else body.appendChild(ra)}
+  aside.appendChild(body);bg.innerHTML=rdBg();
+  app.appendChild(bg.firstChild);app.appendChild(aside);
+  document.body.classList.add('rdon');
+  var rv=document.getElementById('rval');rdIni=rv?rv.value:'';
+  finRd();
+};
+function finRd(){rdMark()}
+var _rdUpd=updRcv;
+updRcv=function(){
+  if(rdOn()&&view==='receber'&&!viewArg){var g=document.getElementById('fgrid');if(g&&document.activeElement!==g){g.innerHTML=fGrid();rdMark()}return}
+  _rdUpd.apply(this,arguments);
+  if(rdOn()&&view==='receber'){var g2=document.getElementById('fgrid');if(g2){g2.innerHTML=fGrid();rdMark()}var rv=document.getElementById('rval');if(rv&&!rcv.vEdit)rdIni=rv.value}
+};
+// cliques fora do painel (menu, voltar) são saída de propósito; fechar a conta pelo painel volta para a lista
+document.addEventListener('click',function(e){
+  var t=e.target;if(!t.closest)return;
+  if(t.closest('[data-rdx]')){e.preventDefault();rdFechar();return}
+  if(!t.closest('.rdraw')&&!t.closest('#cmodal')){rdUser=Date.now()}
+},true);
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('rdon')&&!cOpen&&!document.querySelector('.rdraw input:focus,.rdraw textarea:focus')){rdFechar()}});
+window.addEventListener('hashchange',function(){
+  var prev=rdPrev;rdPrev=location.hash;
+  if(view!=='receber')document.body.classList.remove('rdon');
+  if(rdOn()&&/^#\/receber\/./.test(prev)&&location.hash==='#/caixa'&&Date.now()-rdUser>800){
+    try{history.replaceState(null,'','#/receber');rdPrev='#/receber';render()}catch(err){}
+  }
+});
+if(rdMQ.addEventListener)rdMQ.addEventListener('change',function(){if(view==='receber')render()});
 </script>
 </body>
 </html>
