@@ -1012,10 +1012,10 @@ function pedHead(){
 function pedidos(){
   if(!pedMesa){
     pedBusca='';
-    app.innerHTML=backBtn('','Voltar')+'<h1>Lançar pedido</h1><p class="muted">Escolha a mesa ou viagem.</p>'+offlineNote()+seg('pedidos')+'<div class="mgrid" id="pgrid" style="margin-top:14px">'+pedGrid()+'</div>';
+    app.innerHTML=backBtn('','Voltar')+'<h1>Lançar pedido</h1><p class="muted">Escolha a mesa ou viagem.</p>'+offlineNote()+'<div class="mgrid" id="pgrid" style="margin-top:14px">'+pedGrid()+'</div>';
     return;
   }
-  app.innerHTML=backBtn('','Voltar')+offlineNote()+seg('pedidos')+'<div id="phead" style="margin-top:12px">'+pedHead()+'</div>'+
+  app.innerHTML=backBtn('','Voltar')+offlineNote()+'<div id="phead" style="margin-top:12px">'+pedHead()+'</div>'+
   '<div class="ped2"><div class="pl"><input id="pbusca" type="search" inputmode="search" placeholder="Pesquisar item (ex.: burguer, coca, 05)" autocomplete="off" aria-label="Pesquisar item" value="'+esc(pedBusca)+'" style="margin-top:14px"><div class="chips c3" id="pcats" style="margin:12px 0 0"></div><div class="card" id="pitems"></div></div><div class="pr"><h2>Pedido</h2><div class="card" id="pcart"></div><div class="msg" id="pmsg" role="status"></div></div></div>';
   updItems();updCart();
 }
@@ -1213,7 +1213,7 @@ function viagemDetalhe(){
 }
 function mesas(){
   if(viewArg){mesaDetalhe();return}
-  app.innerHTML=backBtn('','Voltar')+'<h1>Mesas</h1><p class="muted">'+(role==='caixa'?'Toque numa mesa ocupada para receber, ou numa livre para lançar pedido.':'Toque numa mesa ocupada para ver a conta, ou numa livre para lançar pedido.')+' Atualiza sozinho.</p>'+offlineNote()+seg('mesas')+
+  app.innerHTML=backBtn('','Voltar')+'<h1>Mesas</h1><p class="muted">'+(role==='caixa'?'Toque numa mesa ocupada para receber, ou numa livre para lançar pedido.':'Toque numa mesa ocupada para ver a conta, ou numa livre para lançar pedido.')+' Atualiza sozinho.</p>'+offlineNote()+
   '<input id="msq" type="search" inputmode="search" placeholder="Digite a mesa desejada" autocomplete="off" aria-label="Pesquisar mesa" value="'+esc(mSearch)+'" style="margin:14px 0">'+
   '<div class="mgrid map" id="mgrid">'+gridHtml()+'</div>'+mapaLegenda();
 }
