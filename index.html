@@ -606,6 +606,7 @@ body[data-view="home"] main{max-width:1120px}
 @media (min-width:1024px){#plado .pdh .pdm b{font-size:1.5rem}#pmesa1{font-size:2.4rem}}
 #plado #pident #pcli.pede{background:var(--yel);border-color:var(--yel-d);box-shadow:0 0 0 4px rgba(242,193,16,.35)}#pident #pcli.pede::placeholder{opacity:.85}
 #plado #pident #pcli.falta{background:#fff;border-color:#B3261E;box-shadow:0 0 0 4px rgba(179,38,30,.2)}#pident #pcli.falta::placeholder{color:#B3261E;opacity:1}
+#plado #pident #pcli[hidden],#pmesa1[hidden]{display:none}#pident:not(:has(>:not([hidden]))){margin:0}
 </style>
 </head>
 <body>
@@ -1096,7 +1097,6 @@ async function sendOrder(b){
     table='Viagem '+(mxn+1);
     extra={closed:true,closedAt:ts,conta:'c'+ts,closedBy:userName||'',viagem:true,cliente:cli};
   }
-  if(mesa!=='Viagem'&&cli)extra={cliente:cli};
   var nKit=cart.filter(function(x){var m=menu.filter(function(m){return m.id===x.id})[0];return kcat({cat:m?m.cat:'',name:x.name})!=='Bebidas'}).length,allCons=[];
   try{
     await Promise.all(cart.map(function(c,i){
@@ -4119,22 +4119,20 @@ function rasPronto(){return loaded&&linhasN===nightId}
 function rasLe(){var r;try{r=JSON.parse(localStorage.getItem(RAS.k)||'{}')}catch(e){r={}}return r.night===nightId&&r.m?r:{night:nightId,m:{}}}
 function rasGrava(r){try{localStorage.setItem(RAS.k,JSON.stringify(r))}catch(e){}}
 function rasConta(k){var o=mesaData()[k];return o?Math.min.apply(null,o.lines.map(function(l){return l.ts})):0}
-/* nome do cliente da mesa: o último informado nos itens da conta aberta */
-function cliMesa(k){var o=mesaData()[k],n='',t=-1;if(o)o.lines.forEach(function(l){if(l.cliente&&l.ts>t){t=l.ts;n=l.cliente}});return n}
 function rasVale(k,d){return !!d&&Date.now()-d.ts<6*3600000&&(!d.conta||d.conta===rasConta(k))}
 function rasGuarda(){
   if(!RAS.de||!rasPronto()||RAS.n!==nightId||RAS.env[RAS.de])return;var r=rasLe(),k=RAS.de,a=r.m[k];
-  var cn=pedCliente.trim();if(cart.length||(cn&&cn!==cliMesa(k)))r.m[k]={ts:Date.now(),conta:a&&rasVale(k,a)?a.conta:rasConta(k),cli:pedCliente,cart:cart.map(function(c){return {id:c.id,qty:c.qty,obs:c.obs||'',ad:c.ad||[]}})};
+  if(cart.length||(k==='viagem'&&pedCliente.trim()))r.m[k]={ts:Date.now(),conta:a&&rasVale(k,a)?a.conta:rasConta(k),cli:k==='viagem'?pedCliente:'',cart:cart.map(function(c){return {id:c.id,qty:c.qty,obs:c.obs||'',ad:c.ad||[]}})};
   else delete r.m[k];
   rasGrava(r);
 }
 function rasLimpa(m){var r=rasLe();delete r.m[mkey(m)];rasGrava(r);if(RAS.de===mkey(m))RAS.de=''}
 function rasAbre(m){
   var k=mkey(m),d=rasLe().m[k];if(RAS.de===k)return;
-  cart=[];pedCliente=cliMesa(k);RAS.de=k;RAS.n=rasPronto()?nightId:null;cartMesa=m;
+  cart=[];pedCliente='';RAS.de=k;RAS.n=rasPronto()?nightId:null;cartMesa=m;
   var ev=RAS.env[k];if(ev){cart=ev.cart;pedCliente=ev.cli;return}
   if(RAS.n===null||!rasVale(k,d))return;
-  pedCliente=d.cli||pedCliente;
+  pedCliente=k==='viagem'?d.cli||'':'';
   /* nome e preço vêm do cardápio de agora; item que saiu do cardápio não volta */
   d.cart.forEach(function(c){var i=menu.filter(function(x){return x.id===c.id})[0];if(i&&i.price!=null)cart.push({id:i.id,name:i.name,price:i.price,qty:c.qty,obs:c.obs,ad:c.ad,u:'u'+(++cartSeq)})});
 }
@@ -4148,7 +4146,7 @@ function envIni(m){var k=mkey(m);RAS.env[k]={cart:cart,cli:pedCliente};var r=ras
 function envFim(m,ok){
   var k=mkey(m),v=RAS.env[k];delete RAS.env[k];if(ok||!v)return;
   if(RAS.de===k){rasGuarda();updCart();return}
-  var r=rasLe();r.m[k]={ts:Date.now(),conta:rasConta(k),cli:v.cli,cart:v.cart.map(function(c){return {id:c.id,qty:c.qty,obs:c.obs||'',ad:c.ad||[]}})};rasGrava(r);
+  var r=rasLe();r.m[k]={ts:Date.now(),conta:rasConta(k),cli:k==='viagem'?v.cli:'',cart:v.cart.map(function(c){return {id:c.id,qty:c.qty,obs:c.obs||'',ad:c.ad||[]}})};rasGrava(r);
   toast('Não foi possível enviar · '+mesaLabel(m),3500);if(view==='pedidos')updPedLive();
 }
 function rasMarca(){
@@ -4197,7 +4195,7 @@ function ladoMesas(){
   rasMarca();g.scrollTop=y;
 }
 function ladoTopo(){var h=document.getElementById('phead');if(h)h.innerHTML=pedMesa?pedHead():'<div class="semmesa">Escolha a mesa</div><div class="msg" id="fmsg" role="alert"></div>'}
-/* acima da pesquisa: mesa e nome do cliente em destaque */
+/* acima da pesquisa: mesa em destaque; em Viagem, também o nome do cliente */
 pedHead=function(){
   var v=pedMesa==='Viagem',o=v?null:mesaData()[mkey(pedMesa)],lab=role==='caixa'?'Fechar conta':'Enviar ao caixa';
   return '<div class="pdh"><div class="pdm"><b>'+(o?brl(o.tot):'Pedido')+'</b>'+(v?'':'<small>'+(o?plural(o.qty,'item','itens')+' na conta':'mesa livre')+'</small>')+'</div>'+
@@ -4205,7 +4203,7 @@ pedHead=function(){
 };
 function ladoIdent(forca){
   var t=document.getElementById('pmesa1'),i=document.getElementById('pcli');if(!t||!i)return;
-  t.textContent=pedMesa?mesaLabel(pedMesa):'';t.hidden=!pedMesa;
+  t.textContent=pedMesa?mesaLabel(pedMesa):'';t.hidden=!pedMesa;i.hidden=pedMesa!=='Viagem';
   if((forca||document.activeElement!==i)&&i.value!==pedCliente)i.value=pedCliente;
   ladoPede();
 }
@@ -4222,25 +4220,17 @@ sendOrder=function(){
   if(i&&pedMesa==='Viagem'&&cart.length&&!pedCliente.trim()){i.classList.add('falta');ladoPede();i.scrollIntoView({block:'center'})}
   return _sendLado.apply(this,arguments);
 };
-/* nome trocado numa mesa com conta aberta: vale para os itens que já estão nela */
-document.addEventListener('change',function(e){
-  if(e.target.id!=='pcli'||!document.getElementById('plado')||!db||!pedMesa||pedMesa==='Viagem')return;
-  var k=mkey(pedMesa),o=mesaData()[k],n=e.target.value.trim();if(!o)return;
-  var ls=o.lines.filter(function(l){return (l.cliente||'')!==n});if(!ls.length)return;
-  Promise.all(ls.map(function(l){return db.doc('itens/'+l.id).update({cliente:n})})).catch(function(){toast('Não foi possível salvar o nome. Tente de novo.',2500)});
-});
 /* tocar em qualquer botão da tela conclui o nome antes, na mesa certa (no iPhone o toque não tira o foco) */
 document.addEventListener('click',function(e){var i=document.getElementById('pcli');if(i&&document.activeElement===i&&e.target.closest&&e.target.closest('#plado button'))i.blur()},true);
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='pcli'&&document.getElementById('plado'))e.target.blur()});
 pedidos=function(){
   if(pedMesa){ /* o que foi tocado antes de escolher a mesa vai para ela */
-    var livre=RAS.de===''&&!cartMesa,solto=livre?cart:[],nome=livre?pedCliente.trim():'';rasAbre(pedMesa);
-    if(nome&&!pedCliente){pedCliente=nome;rasGuarda()}
+    var livre=RAS.de===''&&!cartMesa,solto=livre?cart:[]; rasAbre(pedMesa);
     if(solto.length){solto.forEach(function(s){var c=cart.filter(function(x){return x.id===s.id&&!x.obs&&!s.obs&&!(x.ad||[]).length&&!(s.ad||[]).length})[0];if(c)c.qty+=s.qty;else cart.push(s)});rasGuarda()}
   }else if(RAS.de){RAS.de='';cart=[];cartMesa='';pedCliente=''}
   topCalcula();
   if(!document.getElementById('plado')){
-    app.innerHTML=offlineNote()+'<div id="plado"><div id="pgrid" role="group" aria-label="Mesas e viagem"></div><div id="phead"></div><div class="pl"><div id="pident"><div id="pmesa1" hidden></div><input id="pcli" type="text" autocomplete="off" maxlength="30" placeholder="Nome do cliente" aria-label="Nome do cliente"></div><input id="pbusca" type="search" inputmode="search" placeholder="Pesquisar item" autocomplete="off" aria-label="Pesquisar item" value="'+esc(pedBusca)+'"><div class="chips c3" id="pcats" style="margin:10px 0 0"></div><div class="card" id="pitems"></div></div><div class="pr"><h2>Pedido</h2><div class="card" id="pcart"></div><div class="msg" id="pmsg" role="status"></div></div></div>';
+    app.innerHTML=offlineNote()+'<div id="plado"><div id="pgrid" role="group" aria-label="Mesas e viagem"></div><div id="phead"></div><div class="pl"><div id="pident"><div id="pmesa1" hidden></div><input id="pcli" type="text" autocomplete="off" maxlength="30" placeholder="Nome do cliente" aria-label="Nome do cliente" hidden></div><input id="pbusca" type="search" inputmode="search" placeholder="Pesquisar item" autocomplete="off" aria-label="Pesquisar item" value="'+esc(pedBusca)+'"><div class="chips c3" id="pcats" style="margin:10px 0 0"></div><div class="card" id="pitems"></div></div><div class="pr"><h2>Pedido</h2><div class="card" id="pcart"></div><div class="msg" id="pmsg" role="status"></div></div></div>';
     var p=document.getElementById('plado');p.style.setProperty('--ladotop',Math.max(0,p.getBoundingClientRect().top+scrollY-16)+'px');
   }
   var m=document.getElementById('pmsg');m.className='msg';m.textContent='';
@@ -4250,7 +4240,6 @@ pedidos=function(){
 };
 updPedLive=function(){
   if(!document.getElementById('plado'))return;if(pedMesa&&rasNoite())updCart();ladoMesas();
-  var ic=document.getElementById('pcli');if(pedMesa&&pedMesa!=='Viagem'&&document.activeElement!==ic&&!RAS.env[mkey(pedMesa)]&&!(rasLe().m[mkey(pedMesa)]||{}).cli)pedCliente=cliMesa(mkey(pedMesa));
   ladoIdent();
   if(pedMesa!=='Viagem'&&!document.querySelector('#phead [data-armed]'))ladoTopo();
 };
