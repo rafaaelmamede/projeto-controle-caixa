@@ -444,6 +444,7 @@ body.hasnav .toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 .cxg .topact{margin-top:0}
 
 /* ===== Internet ===== */
+.netbt{min-height:44px;margin-left:8px;padding:8px 16px;border:0;border-radius:99px;background:#fff;color:#7A2E0E;font:inherit;font-weight:700;cursor:pointer}
 .netst{position:fixed;z-index:25;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:max-content;max-width:min(580px,92vw);padding:10px 16px;border-radius:12px;font-size:.95rem;line-height:1.35;box-shadow:0 6px 18px rgba(0,48,112,.3)}
 .netst[hidden]{display:none}
 .netst.off{background:#7A2E0E;color:#fff}.netst.sync{background:var(--accent);color:#fff}
@@ -1239,7 +1240,7 @@ function cardapio(){
   '<section class="sec"><h2>Novo item</h2><div class="card"><div class="mrow" style="border:0"><input type="text" id="nname" placeholder="Nome" aria-label="Nome do novo item"><input type="text" id="nprice" inputmode="decimal" placeholder="Preço" aria-label="Preço do novo item"><span></span></div><select id="ncat" aria-label="Categoria">'+CATL.map(function(c){return '<option>'+c+'</option>'}).join('')+'</select><button class="submit" id="nadd" style="margin-top:10px">Adicionar ao cardápio</button></div></section>'+
   CATL.map(function(c){var it=menu.filter(function(m){return m.cat===c});return '<section class="sec"><h2>'+c+'</h2><div class="card">'+(it.length?it.map(mrow).join(''):'<p class="muted">Sem itens.</p>')+'</div></section>'}).join('')+'</div>';
 }
-async function saveMenu(){if(!db)return;try{await db.doc('config/cardapio').set({json:JSON.stringify(menu)})}catch(e){}}
+async function saveMenu(){if(!db||!baseOk())return;try{await db.doc('config/cardapio').set({json:JSON.stringify(menu)})}catch(e){}}
 function addMenuItem(){
   var n=document.getElementById('nname'),p=document.getElementById('nprice'),c=document.getElementById('ncat'),name=n.value.trim();
   if(!name){n.focus();return}
@@ -1763,9 +1764,19 @@ function contaAcoes(o){
   if(!o.viagem)h+='<button class="'+(extra?'danger':'big alt')+'" data-reabrir="1" data-label="Reabrir conta" style="margin-top:14px;font-size:1.05rem;padding:14px">Reabrir conta</button><p class="muted" style="margin-top:8px">'+(extra?'Os pagamentos e o fiado desta conta serão removidos, e a mesa volta para Mesas abertas.':'A mesa volta para Mesas abertas com todos os itens.')+'</p><div class="msg" id="rmsg" role="alert"></div>';
   return h;
 }
+/* Na conta impressa, o mesmo item com o mesmo preço vira uma linha só, com a quantidade somada */
+function juntaItens(lines){
+  var M=new Map(),pos={};
+  lines.forEach(function(l){
+    var n=String(l.name||'').replace(/\s+/g,' ').trim(),q=Number(l.qty)||0,u=Number(l.price)||0,nk=n.toLowerCase(),k=nk+'|'+r2(u),g=M.get(k);
+    if(!(nk in pos))pos[nk]=M.size;
+    if(g){g.q+=q;g.t=r2(g.t+u*q)}else M.set(k,{q:q,n:n,u:u,t:r2(u*q),o:pos[nk]});
+  });
+  return Array.from(M.values()).sort(function(a,b){return a.o-b.o});
+}
 function billModel(o,tipo){
   var m={title:tipo==='mesa'?'CONFERENCIA DE CONTA':'CONTA',who:o.viagem?String(o.table).toUpperCase():'MESA '+String(o.table).toUpperCase(),cliente:o.viagem?(o.cliente||''):'',when:new Date().toLocaleDateString('pt-BR')+' '+hm(Date.now()),
-    items:o.lines.map(function(l){return {q:l.qty,n:l.name,u:l.price,t:r2(l.price*l.qty)}}),total:o.tot,sub:(o.sub!=null?o.sub:o.tot),taxa:o.taxa||0,desc:o.desc||0,pays:[],fiado:[],pago:0,rest:0};
+    items:juntaItens(o.lines),total:o.tot,sub:(o.sub!=null?o.sub:o.tot),taxa:o.taxa||0,desc:o.desc||0,pays:[],fiado:[],pago:0,rest:0};
   if(tipo==='conta'){m.pays=o.pays.slice().sort(function(a,b){return a.ts-b.ts}).map(function(p){return {m:p.method,v:p.value}});m.fiado=(o.fiadoL||[]).map(function(f){return {c:f.cliente,v:f.value}});m.pago=o.pago;m.rest=Math.max(o.rest,0)}
   return m;
 }
@@ -2514,6 +2525,7 @@ function render(){
   view=['caixa','pagamentos','historico','analise','noite','pedidos','mesas','cardapio','estoque','conta','cozinha','gastos','config','relatorio','receber','fechamento','mes'].indexOf(p[0])>-1?p[0]:'';
   viewArg=decodeURIComponent(p[1]||'');
   if(authState!=='ok'){authView();return}
+  if(!baseOk()){syncView();renderNav();return}
   if(role==='garcom'&&view!==''&&view!=='pedidos'&&view!=='mesas'&&view!=='config'){view='';history.replaceState(null,'','#/')}
   if(role==='cozinha'&&view!=='cozinha'&&view!=='config'){view='cozinha';history.replaceState(null,'','#/cozinha')}
   document.body.classList.toggle('kview',view==='cozinha');document.body.dataset.view=view||'home';document.body.dataset.sub=viewArg?'detail':'list';
@@ -2770,16 +2782,85 @@ function startApp(){
   if(role==='caixa')db.doc('config/gastosCats').onSnapshot(function(s){if(s.exists){try{var a=JSON.parse(s.data().json);if(Array.isArray(a)&&a.length){if(a.indexOf('Outros')<0)a.push('Outros');gCats=a}}catch(e){}}if(view==='gastos'&&gTab==='cats')gastosView()},function(){});
   db.doc('config/pagamento').onSnapshot(function(s){var x=s.exists?s.data():null,p=x&&x.taxa!=null?Number(x.taxa):10;if(isFinite(p)&&p>=0&&p<=30)TAXA_PCT=p;if(x){var md={maqDeb:'Débito',maqCred:'Crédito',maqPix:'Pix'};Object.keys(md).forEach(function(k){var v=Number(x[k]);if(x[k]!=null&&isFinite(v)&&v>=0&&v<=20)MAQ[md[k]]=v})}if(view==='config'&&!document.activeElement.matches('#txp,#mqd,#mqc,#mqp'))configView();else if(view==='pagamentos')pagamentos();else if(view==='noite')render()},function(){});
   db.doc('config/mesas').onSnapshot(function(s){var l=[];if(s.exists){try{l=JSON.parse((s.data()||{}).json||'[]')}catch(e){l=[]}}l=Array.isArray(l)?l:[];var same=JSON.stringify(l)===JSON.stringify(extraMesas);extraMesas=l;if(same)return;if(view==='pedidos'&&!pedMesa)updPedLive();if(cOpen&&cMode==='mesa')modalBody()},function(){});
-  db.doc('config/cardapio').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(menu)){try{menu=JSON.parse(x.json)}catch(e){return}if(view==='pedidos')updItems();else if(view==='cardapio')cardapio()}}},function(){});
+  db.doc('config/cardapio').onSnapshot(function(s){if(soCopia(s))return;var a=baseOk();menuOk=true;baseMudou(a);if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(menu)){try{menu=JSON.parse(x.json)}catch(e){return}if(view==='pedidos')updItems();else if(view==='cardapio')cardapio()}}},function(){});
   db.doc('config/adicionais').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(addons)){try{var a=JSON.parse(x.json);if(Array.isArray(a)){addons=a;if(view==='pedidos')updCart();else if(view==='cardapio')cardapio()}}catch(e){}}}},function(){});
   db.doc('config/fichas').onSnapshot(function(s){if(s.exists){var x=s.data();if(x&&x.json&&x.json!==JSON.stringify(fichas)){try{var f=JSON.parse(x.json);if(f&&typeof f==='object'&&!Array.isArray(f)){fichas=f;var ae=document.activeElement;if(view==='estoque'&&stTab==='fichas'&&!(ae&&/^(INPUT|SELECT)$/.test(ae.tagName)))estoque()}}catch(e){}}}},function(){});
   db.doc('config/noite').onSnapshot(function(s){
-    night=s.exists?s.data():null;
+    if(soCopia(s)||copiaVelha(s))return;
+    aplicaNoite(s.exists?s.data():null);
+  },function(){dbState='off';route()});
+  syncInicio();
+}
+/* ===== Dados em dia: nunca trabalhar com o caixa ou o cardápio errado =====
+   A cópia guardada no aparelho pode vir vazia ou velha. Antes, sem o caixa atual, o app caía no caixa
+   "inicial" e no cardápio padrão, e os pedidos lançados ali não apareciam nos outros aparelhos (26/12/2026). */
+var noiteOk=false,menuOk=false,syncEspera=false,syncRuim=false,syncRod=null,syncSaiu=0,syncConf=false;
+function soCopia(s){return !s.exists&&!!(s.metadata&&s.metadata.fromCache)}
+/* Depois que o servidor confirmou o caixa, uma cópia antiga do aparelho não troca mais */
+function copiaVelha(s){var m=s.metadata;return syncConf&&!!m&&m.fromCache&&!m.hasPendingWrites&&((s.data()||{}).id||'inicial')!==nightId}
+function baseOk(){return window.CAIXA_MODE!=='firestore'||(noiteOk&&menuOk&&!syncEspera)}
+function baseMudou(antes){if(baseOk()!==antes)route()}
+function aplicaMenu(x){
+  if(x&&x.json&&x.json!==JSON.stringify(menu)){try{menu=JSON.parse(x.json)}catch(e){return false}return true}
+  return false;
+}
+function comPrazo(p,ms){return new Promise(function(ok,no){var t=setTimeout(function(){no(new Error('prazo'))},ms);p.then(function(r){clearTimeout(t);ok(r)},function(e){clearTimeout(t);no(e)})})}
+/* Pergunta direto ao servidor qual é o caixa atual; se não responder, refaz a conexão e tenta de novo */
+function conferir(){
+  if(window.CAIXA_MODE!=='firestore'||!started||authState!=='ok')return Promise.resolve();
+  if(syncRod)return syncRod;
+  if(navigator.onLine===false){fimConf(false);return Promise.resolve()}
+  function pergunta(){
+    return comPrazo(Promise.all([db.doc('config/noite').get({source:'server'}),menuOk?null:db.doc('config/cardapio').get({source:'server'})]),8000).then(function(r){
+      var a=baseOk(),n=r[0].exists?r[0].data():null;
+      if(r[1]){menuOk=true;if(r[1].exists)aplicaMenu(r[1].data())}
+      if(!noiteOk||((n&&n.id)||'inicial')!==nightId)aplicaNoite(n);
+      syncConf=true;baseMudou(a);
+    });
+  }
+  function religa(){return comPrazo(fsdbRede(false).then(function(){return fsdbRede(true)}),4000).catch(function(){})}
+  syncRod=pergunta().catch(function(){return religa().then(pergunta)}).then(function(){fimConf(true)},function(){fimConf(false)}).then(function(){syncRod=null});
+  return syncRod;
+}
+function fsdbRede(on){return on?db.enableNetwork():db.disableNetwork()}
+function fimConf(ok){
+  var a=baseOk();syncEspera=false;syncRuim=!ok&&navigator.onLine!==false;
+  if(!baseOk())route();else baseMudou(a);
+  netUpd();
+}
+function syncInicio(){
+  if(window.CAIXA_MODE!=='firestore')return;
+  syncEspera=navigator.onLine!==false;
+  try{window.__pend++;db.waitForPendingWrites().catch(function(){}).then(function(){window.__pend=Math.max(0,window.__pend-1);netUpd()})}catch(e){}
+  conferir();
+  setTimeout(function(){if(syncEspera){var a=baseOk();syncEspera=false;baseMudou(a)}},6000);
+  setInterval(function(){if(!document.hidden)conferir()},120000);
+  document.addEventListener('visibilitychange',function(){if(document.hidden)syncSaiu=Date.now();else if(Date.now()-syncSaiu>10000)conferir()});
+  window.addEventListener('online',function(){conferir()});
+}
+/* Apaga a cópia guardada neste aparelho e baixa tudo de novo. Só depois que o que foi lançado aqui subiu. */
+async function rebaixar(b){
+  if(navigator.onLine===false){toast('Sem internet. Conecte o aparelho e tente de novo.',4000);return}
+  b.disabled=true;b.textContent='Atualizando…';
+  try{await comPrazo(db.waitForPendingWrites(),8000)}
+  catch(e){b.disabled=false;b.textContent='Tentar de novo';toast('Ainda há lançamentos deste aparelho sem enviar. Confira a internet e tente de novo.',5000);conferir();return}
+  try{await comPrazo(db.terminate(),4000);await comPrazo(db.clearPersistence(),4000)}catch(e){}
+  location.reload();
+}
+function syncView(){
+  var off=navigator.onLine===false,ruim=off||syncRuim;
+  app.innerHTML='<div class="center"><div class="logo"><img src="'+LOGO+'" alt="Tri Lanches"></div>'+(ruim?'<h1>'+(off?'Sem internet':'Sem resposta do servidor')+'</h1><p class="muted">Os dados do caixa ainda não chegaram neste aparelho.</p></div><button type="button" class="big" data-resync="1" style="margin-top:24px">Tentar de novo</button>':'<p class="muted">Buscando os dados do caixa…</p></div>');
+}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-resync]');if(b)rebaixar(b)});
+function aplicaNoite(x){
+    var c=role==='caixa',a=baseOk();
+    night=x;noiteOk=true;
     var nid=night&&night.id?night.id:'inicial';
     if(c)subscribePayments(nid);else{nightId=nid;loaded=true}
     subscribeLines(nid);
+    if(baseOk()!==a){route();return}
+    if(!baseOk())return;
     if(view==='pagamentos')pagamentos();else cxLive();
-  },function(){dbState='off';route()});
 }
 async function init(){
   document.body.dataset.mode=window.CAIXA_MODE;
@@ -3266,7 +3347,7 @@ function updNavBadges(){try{homeLive()}catch(e){}['caixa','mesas','cozinha'].for
 function renderNav(){
   var n=document.getElementById('nav');if(!n)return;
   var I=navItems();
-  if(!I||authState!=='ok'){n.hidden=true;document.body.classList.remove('hasnav');return}
+  if(!I||authState!=='ok'||!baseOk()){n.hidden=true;document.body.classList.remove('hasnav');return}
   n.hidden=false;n.classList.remove('open');document.body.classList.add('hasnav');
   var cur=finOf(view)?'financeiro':(view==='receber'||view==='conta'||view==='fechamento')?'caixa':view;
   var sair=document.body.dataset.mode!=='local'?[['sair','Sair']]:[];
@@ -3306,6 +3387,7 @@ function netUpd(){
   var off=navigator.onLine===false,p=window.__pend||0;
   clearTimeout(netT);
   if(off){e.hidden=false;e.className='netst off';e.innerHTML='<b>Sem internet.</b> Pode continuar: o que você lançar fica guardado neste aparelho e sobe sozinho quando a conexão voltar. Não recarregue a página.';return}
+  if(syncRuim&&baseOk()){e.hidden=false;e.className='netst off';e.innerHTML='<b>Dados desatualizados.</b> O servidor não respondeu. <button type="button" class="netbt" data-resync="1">Atualizar</button>';return}
   if(p){netT=setTimeout(function(){if((window.__pend||0)>0&&navigator.onLine!==false){e.hidden=false;e.className='netst sync';e.textContent='Sincronizando alterações…'}},1500);return}
   e.hidden=true;
 }
