@@ -1570,7 +1570,7 @@ function itensHtml(){
 }
 /* ===== Uso do estoque por semana e por mês =====
    Uso = vendas + saídas − estornos + o que faltou na contagem. O dia vira às 5h, para a madrugada contar na noite certa.
-   Contagem acima do saldo: até o que saiu desde a última contagem é correção; além disso é reposição sem registro (não entra no uso). */
+   Contagem acima do saldo: até o que saiu desde a última contagem é correção; além disso, ou se o saldo estava negativo, é reposição sem registro (não entra no uso). */
 var usPer='sem',usSem='',usMes='',usOpen='',usMovs=null,usKey='',usUnsub=null,usErr=false;
 function usP(){if(!usSem)usSem=gMonday(gHoje());if(!usMes)usMes=gMesAtual();return gPeriod(usPer,usMes,usSem)}
 function usDia(ts){return gIso(new Date(ts-5*36e5))}
@@ -1598,7 +1598,7 @@ function usCalc(l){
       soma(n);x.pc=r3(x.pc+n);if(t==='set'){x.pc=r3(x.pc+Math.max(0,x.pv));x.pv=0}
     }else{
       var av=r3(x.pc+Math.max(0,x.pv));
-      if(q<=av+1e-9){soma(-q);av=r3(av-q)}else{x.rep[d]=r3((x.rep[d]||0)+q);x.cr.push({t:t,q:q,ts:m.ts})}
+      if((Number(m.qty)||0)-q>=-1e-9&&q<=av+1e-9){soma(-q);av=r3(av-q)}else{x.rep[d]=r3((x.rep[d]||0)+q);x.cr.push({t:t,q:q,ts:m.ts})}
       x.pc=av;x.pv=0;
     }
   });
