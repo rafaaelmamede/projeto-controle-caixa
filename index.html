@@ -610,6 +610,11 @@ body[data-view="home"] main{max-width:1120px}
 #plado #pident #pcli.pede{background:var(--yel);border-color:var(--yel-d);box-shadow:0 0 0 4px rgba(242,193,16,.35)}#pident #pcli.pede::placeholder{opacity:.85}
 #plado #pident #pcli.falta{background:#fff;border-color:#B3261E;box-shadow:0 0 0 4px rgba(179,38,30,.2)}#pident #pcli.falta::placeholder{color:#B3261E;opacity:1}
 #plado #pident #pcli[hidden],#pmesa1[hidden]{display:none}#pident:not(:has(>:not([hidden]))){margin:0}
+/* taxa de serviço e desconto em dois botões */
+.tdb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.tdb .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;padding:9px 6px;line-height:1.2;text-align:center}
+.tdb .chip:only-child{grid-column:1/-1}
+.tdb small{font-size:.86rem;font-weight:500;opacity:.85}
 </style>
 </head>
 <body>
@@ -3240,9 +3245,10 @@ function receberView(){
   '<div class="rcv"><div class="rcvl"><div class="card" id="ritens">'+rItens(o)+'</div>'+
   '<button class="big alt" data-pconta="mesa|'+esc(o.key)+'" style="margin-top:12px;font-size:1.05rem;padding:14px">Imprimir conta</button><button class="big alt" data-transf="'+esc(o.key)+'" style="margin-top:12px;font-size:1.05rem;padding:14px">Transferir itens ou juntar mesa</button></div>'+
   '<div class="rcvr"><div class="card">'+
-  (TAXA_PCT>0?'<button type="button" class="chip tchip" data-rtaxa="1" aria-pressed="'+rcv.taxa+'">Taxa de serviço '+fmtQ(TAXA_PCT)+'%</button>':'')+
-  '<label for="rdv">Desconto</label><div class="drow"><input id="rdv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"><div class="dt" role="group" aria-label="Tipo de desconto"><button type="button" class="chip" data-rdt="R$" aria-pressed="true">R$</button><button type="button" class="chip" data-rdt="%" aria-pressed="false">%</button></div></div>'+
-  '<div id="rmotw" hidden><label for="rmot">Motivo do desconto</label><input id="rmot" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: cliente da casa, pedido atrasou" style="margin-bottom:12px"></div>'+
+  '<div class="tdb">'+(TAXA_PCT>0?'<button type="button" class="chip" data-rtaxa="1" aria-pressed="'+rcv.taxa+'">Taxa de serviço<small>'+fmtQ(TAXA_PCT)+'%</small></button>':'')+
+  '<button type="button" class="chip" data-rdesc="1" aria-pressed="false" aria-expanded="false" aria-controls="rdw">Desconto</button></div>'+
+  '<div id="rdw" hidden><label for="rdv">Valor do desconto</label><div class="drow"><input id="rdv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"><div class="dt" role="group" aria-label="Tipo de desconto"><button type="button" class="chip" data-rdt="R$" aria-pressed="true">R$</button><button type="button" class="chip" data-rdt="%" aria-pressed="false">%</button></div></div>'+
+  '<div id="rmotw" hidden><label for="rmot">Motivo do desconto</label><input id="rmot" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: cliente da casa, pedido atrasou" style="margin-bottom:12px"></div></div>'+
   '<div id="rtot">'+rTotHtml(c)+'</div></div>'+
   '<form id="rf" class="card" novalidate><label for="rval">Valor desta parte (R$)</label><input id="rval" type="text" inputmode="decimal" autocomplete="off" value="'+fmtIn(c.tot)+'" style="margin-bottom:14px">'+
   '<label id="lmr">Forma de pagamento</label><div class="chips" role="group" aria-labelledby="lmr">'+METHODS.map(function(m){return '<button type="button" class="chip" aria-pressed="false" data-m="'+m+'">'+m+'</button>'}).join('')+'</div>'+
@@ -3304,11 +3310,19 @@ async function receberFechar(b){
 /* conta já fechada (ex.: enviada pelo salão): ajustar taxa e desconto */
 function contaAjHtml(o){
   if(role!=='caixa')return '';
-  return '<details class="card" style="margin-top:12px"><summary>Taxa de serviço e desconto</summary>'+
-  (o.viagem||(TAXA_PCT<=0&&!o.taxa)?'':'<button type="button" class="chip tchip" data-ctaxa="1" aria-pressed="'+(o.taxa>0)+'">Taxa de serviço '+fmtQ(TAXA_PCT)+'%</button>')+
-  '<label for="cdv">Desconto (R$)</label><input id="cdv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="'+(o.desc>0?fmtIn(o.desc):'')+'" style="margin-bottom:12px">'+
+  var tx=!(o.viagem||(TAXA_PCT<=0&&!o.taxa));
+  return '<div class="card" style="margin-top:12px"><div class="tdb" style="margin-bottom:0">'+
+  (tx?'<button type="button" class="chip" data-ctaxa="1" aria-pressed="'+(o.taxa>0)+'">Taxa de serviço<small>'+fmtQ(TAXA_PCT)+'%</small></button>':'')+
+  '<button type="button" class="chip" id="cdb" data-cdab="1" aria-pressed="'+(o.desc>0)+'" aria-expanded="false" aria-controls="cdw">'+cdRot(o.desc)+'</button></div>'+
+  '<div id="cdw" hidden style="margin-top:14px"><label for="cdv">Valor do desconto (R$)</label><input id="cdv" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="'+(o.desc>0?fmtIn(o.desc):'')+'" style="margin-bottom:12px">'+
   '<label for="cmot">Motivo do desconto</label><input id="cmot" type="text" maxlength="60" autocomplete="off" placeholder="Ex.: cliente da casa, pedido atrasou" value="'+esc(o.mot||'')+'">'+
-  '<button type="button" class="big alt" data-cdesc="1" style="margin-top:12px;font-size:1.05rem;padding:14px">Aplicar desconto</button><div class="msg" id="camsg" role="alert"></div></details>';
+  '<button type="button" class="big alt" data-cdesc="1" style="margin-top:12px;font-size:1.05rem;padding:14px">Aplicar desconto</button>'+
+  '<button type="button" class="link" id="cdt" data-cdtira="1" style="margin-top:10px"'+(o.desc>0?'':' hidden')+'>Tirar desconto</button></div><div class="msg" id="camsg" role="alert"></div></div>';
+}
+function cdRot(v){return 'Desconto'+(v>0?'<small>− '+brl(v)+'</small>':'')}
+function cdAbre(ab,v){ /* mostra ou esconde o campo e acerta o botão conforme o desconto gravado */
+  var w=document.getElementById('cdw'),b=document.getElementById('cdb');if(!w||!b)return;
+  w.hidden=!ab;b.innerHTML=cdRot(v);b.setAttribute('aria-pressed',String(ab||v>0));b.setAttribute('aria-expanded',String(ab));document.getElementById('cdt').hidden=!(v>0);
 }
 async function contaAjSalvar(o,taxa,desc,mot,msg){
   var tot=r2(o.sub+taxa-desc),rest=r2(tot-o.pago-(o.fiadoVal||0));
@@ -3316,7 +3330,7 @@ async function contaAjSalvar(o,taxa,desc,mot,msg){
   var u={ajTaxa:taxa,ajDesc:desc,ajMotivo:desc>0?mot:'',ajPct:taxa>0?TAXA_PCT:0};
   try{await db.doc('itens/'+o.adjLine).update(u)}catch(e){msg.className='msg err';msg.textContent='Não foi possível salvar. Tente de novo.';return false}
   msg.className='msg';msg.textContent='';
-  var cv=document.getElementById('cvalor');if(cv)cv.value=fmtIn(Math.max(rest,0));trocoUpd();
+  var cv=document.getElementById('cvalor');if(cv)cv.value=fmtIn(Math.max(rest,0));var fv=document.getElementById('fval');if(fv)fv.value=fmtIn(Math.max(rest,0));trocoUpd();
   return true;
 }
 async function contaTaxa(b){
@@ -3331,7 +3345,7 @@ async function contaDesc(b){
   if(d>r2(o.sub+o.taxa)){msg.className='msg err';msg.textContent='O desconto é maior que a conta.';return}
   if(d>0&&!mot){msg.className='msg err';msg.textContent='Informe o motivo do desconto.';document.getElementById('cmot').focus();return}
   b.disabled=true;
-  if(await contaAjSalvar(o,o.taxa,d,mot,msg)){if(d>0)logAudit('desconto',{conta:o.id,mesa:String(o.table),valor:d,motivo:mot,subtotal:o.sub});toast(d>0?'Desconto de '+brl(d)+' aplicado':'Desconto removido',2200)}
+  if(await contaAjSalvar(o,o.taxa,d,mot,msg)){if(d>0)logAudit('desconto',{conta:o.id,mesa:String(o.table),valor:d,motivo:mot,subtotal:o.sub});cdAbre(false,d);toast(d>0?'Desconto de '+brl(d)+' aplicado':'Desconto removido',2200)}
   b.disabled=false;
 }
 
@@ -3352,10 +3366,19 @@ function handleRcv(b){
   if(d.rcno){rcv.canc='';rcv.cmot='';updRcv();return true}
   if(d.rcok){cancelarItem(b,d.rcok);return true}
   if(d.rtaxa){rcv.taxa=!rcv.taxa;b.setAttribute('aria-pressed',String(rcv.taxa));updRcv();return true}
+  if(d.rdesc){ /* abre o campo; clicar de novo fecha e tira o desconto */
+    var rw=document.getElementById('rdw'),ab=rw.hidden,rv=document.getElementById('rdv');rw.hidden=!ab;
+    b.setAttribute('aria-pressed',String(ab));b.setAttribute('aria-expanded',String(ab));
+    if(ab)rv.focus();else{rv.value='';document.getElementById('rmot').value='';['rcmsg','rcmsg2'].forEach(function(k){var e=document.getElementById(k);if(e&&/desconto/i.test(e.textContent)){e.className='msg';e.textContent=''}})}
+    updRcv();return true}
   if(d.rdt){rcv.dt=d.rdt;document.querySelectorAll('[data-rdt]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});updRcv();return true}
   if(d.rlater){if(arm(b))return true;receberFechar(b);return true}
   if(d.ctaxa){contaTaxa(b);return true}
   if(d.cdesc){contaDesc(b);return true}
+  if(d.cdtira){document.getElementById('cdv').value='';document.getElementById('cmot').value='';contaDesc(b);return true}
+  if(d.cdab){var co=contasData()[viewArg],cw=document.getElementById('cdw'),ca=cw.hidden,cm=document.getElementById('camsg');if(!co)return true;
+    cm.className='msg';cm.textContent='';document.getElementById('cdv').value=co.desc>0?fmtIn(co.desc):'';document.getElementById('cmot').value=co.mot||'';
+    cdAbre(ca,co.desc);if(ca)document.getElementById('cdv').focus();return true}
   if(d.txsave){
     var e=document.getElementById('txp'),s=String(e.value).trim().replace(',','.'),n=Number(s),m=document.getElementById('txmsg');
     if(s===''||!isFinite(n)||n<0||n>30){m.className='msg err';m.textContent='Informe um número de 0 a 30.';return true}
