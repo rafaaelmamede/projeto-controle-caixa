@@ -2398,12 +2398,12 @@ function gMesLabel(m){var p=m.split('-'),t=new Date(+p[0],+p[1]-1,1).toLocaleDat
 function gMesShift(m,n){var p=m.split('-'),d=new Date(+p[0],+p[1]-1+n,1);return d.getFullYear()+'-'+pad2(d.getMonth()+1)}
 function gDm(iso){return iso.slice(8,10)+'/'+iso.slice(5,7)}
 function gNewId(){return 'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-var gByMes={},gSubs={},gLoadedM={},gPeriodo='mes',gSemIni='';
+var gPeriodo='mes',gSemIni='';
 function isoOf(d){return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())}
 function gAddDias(iso,n){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return isoOf(d)}
 function gSegunda(iso){var d=new Date(iso+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return isoOf(d)}
 function gDias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)}
-function gAll(){var r=[];Object.keys(gByMes).forEach(function(m){r=r.concat(gByMes[m])});return r}
+function gAll(){return gItems()}
 function gById(id){return gAll().filter(function(g){return g.id===id})[0]}
 function gNeed(){
   var set={};function add(m){set[m]=1;set[gMesShift(m,-1)]=1;set[gMesShift(m,1)]=1}
