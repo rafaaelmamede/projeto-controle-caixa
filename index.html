@@ -634,6 +634,16 @@ body[data-view="home"] main{max-width:1120px}
  #plado #pmsg{flex:none}#plado #pmsg:empty{display:none}
 }
 @media (min-width:1024px) and (hover:hover){#plado #pitems>.rb:first-child{background:rgba(0,48,112,.08);box-shadow:inset 4px 0 0 var(--accent);padding-left:14px}}
+/* ===== Análise do uso do estoque (29/12/2026) ===== */
+.usg{display:grid;gap:12px}.usg>.card{min-width:0}
+.usgh{display:flex;align-items:center;justify-content:space-between;gap:12px}.usgh select{flex:0 1 300px;min-width:0;font-weight:700}
+.usvz{padding:48px 0;text-align:center}.ush{margin-top:18px}
+.usa h2,.usd h2{margin:0 0 4px}.usa>div{padding:10px 0;border-bottom:1px solid var(--line)}.usa>div:last-child{border-bottom:0}.usa small,.usa span{display:block;color:var(--muted);font-size:.88rem}.usa b{display:block;font-size:1.1rem;line-height:1.3}.usa p{margin-top:8px;font-size:.88rem}
+.usd{margin-top:12px}.usdl{display:grid;gap:4px 28px}.usdl>div{padding:8px 0}.usdl>div>div:first-child{display:flex;justify-content:space-between;gap:10px}.usdl span{font-weight:700;white-space:nowrap}.usdl small{display:block;margin-top:4px;color:var(--muted)}
+.usn{flex:1;min-width:0}.usn .bar{display:block}.usr .lft{flex:1}.usr[aria-pressed=true] .usn b{text-decoration:underline;text-underline-offset:3px}
+.usnd{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media (min-width:700px){.usdl{grid-template-columns:1fr 1fr}}
+@media (min-width:948px){.usg{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:16px}}
 /* taxa de serviço e desconto em dois botões */
 .tdb{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .tdb .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;padding:9px 6px;line-height:1.2;text-align:center}
@@ -1628,29 +1638,46 @@ function itensHtml(){
   h+='</div>';
   return h;
 }
-/* ===== Uso do estoque por semana e por mês =====
+/* ===== Uso do estoque: por dia, por semana e por mês, com análise =====
    Uso = vendas + saídas − estornos + o que faltou na contagem. O dia vira às 5h, para a madrugada contar na noite certa.
    Contagem acima do saldo: até o que saiu desde a última contagem é correção; além disso, ou se o saldo estava negativo, é reposição sem registro (não entra no uso). */
-var usPer='sem',usSem='',usMes='',usOpen='',usMovs=null,usKey='',usUnsub=null,usErr=false;
-function usP(){if(!usSem)usSem=gMonday(gHoje());if(!usMes)usMes=gMesAtual();return gPeriod(usPer,usMes,usSem)}
+var usPer='dia',usDiaS='',usSem='',usMes='',usSel='',usMovs=null,usFaixa=null,usVez=0,usUnsub=null;
+var US_DS=['dom','seg','ter','qua','qui','sex','sáb'],US_DP=['dos domingos','das segundas','das terças','das quartas','das quintas','das sextas','dos sábados'];
 function usDia(ts){return gIso(new Date(ts-5*36e5))}
+function usHoje(){return usDia(Date.now())}
 function usTs(iso){return new Date(iso+'T05:00:00').getTime()}
-function usLoad(){
-  if(!db)return;var P=usP(),k=usPer+P.cur[0];if(k===usKey)return;
-  if(usUnsub)usUnsub();usKey=k;usMovs=null;usErr=false;
-  var a=usTs(gAddDays(P.prev[0],-7)),b=usTs(gAddDays(usPer==='sem'?gAddDays(usSem,6):gIso(new Date(+usMes.slice(0,4),+usMes.slice(5,7),0)),1)),q=db.collection('movs');
+function usDow(iso){return new Date(iso+'T12:00:00').getDay()}
+function usNome(iso){return US_DS[usDow(iso)]+' '+gDm(iso)}
+function usDias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)+1}
+function usFimMes(m){return gIso(new Date(+m.slice(0,4),+m.slice(5,7),0))}
+function usP(){
+  var H=usHoje(),P;if(!usDiaS)usDiaS=H;if(!usSem)usSem=gMonday(H);if(!usMes)usMes=H.slice(0,7);
+  if(usPer==='dia'){P={ini:usDiaS,fim:usDiaS,ref:[7,14,21,28].map(function(n){return gAddDays(usDiaS,-n)}),label:usDiaS===H?'Hoje, '+gDm(H):usNome(usDiaS)};P.prev=[P.ref[3],P.ref[0]]}
+  else if(usPer==='sem'){P={ini:usSem,fim:gAddDays(usSem,6),label:gWeekLabel(usSem)};P.prev=[gAddDays(usSem,-7),gAddDays(usSem,-1)]}
+  else{var pm=gMesShift(usMes,-1);P={ini:usMes+'-01',fim:usFimMes(usMes),label:gMesLabel(usMes)};P.prev=[pm+'-01',usFimMes(pm)]}
+  P.atual=P.fim>=H;P.cur=[P.ini,P.atual?H:P.fim];
+  if(P.atual&&usPer!=='dia'){var e=gAddDays(P.prev[0],usDias(P.cur[0],H)-1);if(e<P.prev[1])P.prev[1]=e}
+  return P;
+}
+function usLoad(P){
+  if(!db)return;
+  var a=gAddDays(P.cur[1],-28);if(P.prev[0]<a)a=P.prev[0];a=usTs(gAddDays(a,-7));var b=usTs(gAddDays(P.cur[1],1));
+  if(usFaixa&&usFaixa[0]<=a&&usFaixa[1]>=b)return;
+  a=usTs(gAddDays(usDia(a),P.atual?-7:-21)); /* folga: voltar alguns dias não lê tudo de novo */
+  if(usUnsub)usUnsub();usFaixa=[a,b];usMovs=null;var v=++usVez,q=db.collection('movs');
   if(window.CAIXA_MODE!=='local')q=q.where('ts','>=',a).where('ts','<',b);
   usUnsub=q.orderBy('ts','asc').onSnapshot(function(sn){
-    if(k!==usKey)return;usMovs=sn.docs.map(function(d){return d.data()}).filter(function(m){return m.ts>=a&&m.ts<b});usErr=false;
+    if(v!==usVez)return;usMovs=sn.docs.map(function(d){return d.data()}).filter(function(m){return m.ts>=a&&m.ts<b});
     if(view==='estoque'&&stTab==='uso')estoque();
-  },function(){if(k!==usKey)return;usErr=true;usKey='';if(view==='estoque'&&stTab==='uso'&&!usMovs){var e=document.getElementById('usbox');if(e)e.innerHTML='<div class="note">Não foi possível carregar as movimentações. Abra a aba de novo.</div>'}});
+  },function(){if(v!==usVez)return;usFaixa=null;if(view==='estoque'&&stTab==='uso'&&!usMovs){var e=document.getElementById('usbox');if(e)e.innerHTML='<div class="note">Não foi possível carregar as movimentações. Abra a aba de novo.</div>'}});
 }
 function usCalc(l){
   var I={};
   l.slice().sort(function(a,b){return a.ts-b.ts}).forEach(function(m){
-    var t=m.type,d=usDia(m.ts),q=Number(m.delta)||0,x=I[m.item]||(I[m.item]={n:m.name,u:m.unit,uso:{},rep:{},ini:d,pv:0,pc:0,pd:'',cr:[]});
+    var t=m.type,d=usDia(m.ts),q=Number(m.delta)||0,x=I[m.item]||(I[m.item]={n:m.name,u:m.unit,uso:{},rep:{},ac:{},uc:'',ini:d,pv:0,pc:0,pd:'',cr:[]});
     function soma(v){x.uso[d]=r3((x.uso[d]||0)+v)}
     if(x.pd!==d){x.pd=d;x.pc=0;x.cr=[]}
+    if(t==='set'){if(q<0&&x.uc&&x.uc<gAddDays(d,-1))x.ac[d]=x.uc;x.uc=d} /* pulou dias de contagem: o uso caiu todo aqui */
     if(t==='venda'||t==='out'||t==='estorno'){soma(-q);x.pv=r3(x.pv-q);return}
     if((t!=='set'&&t!=='dset')||!q)return;
     if(q<0){ /* faltou: é uso, menos o que só mudou de lugar no dia ou foi digitado errado há menos de 15 min */
@@ -1665,50 +1692,144 @@ function usCalc(l){
   return I;
 }
 function usSoma(o,a,b){var t=0;Object.keys(o||{}).forEach(function(d){if(d>=a&&d<=b)t=r3(t+o[d])});return Math.max(0,t)}
-function usDias(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5)+1}
 function usMed(n){return fmtQ(n>=1?Math.round(n*10)/10:Math.round(n*100)/100)}
-function usVar(c,p,base){
-  if(!base)return '';if(!p)return c?' · antes: 0':'';
-  var d=(c-p)/p;return Math.abs(d)<.005?' · igual ao anterior':' · '+(d>0?'▲ ':'▼ ')+pct(Math.abs(d));
+function usSeta(c,p){if(!p)return '';var d=(c-p)/p;return Math.abs(d)<.005?'igual':(d>0?'▲ ':'▼ ')+Math.round(Math.abs(d)*100)+'%'}
+/* séries do gráfico: grupos que podem ser somados (bebidas de mesma categoria e unidade) e cada item; insumos só um a um */
+function usSeries(all){
+  var S=[],g={};
+  all.forEach(function(it){if(it.del||it.cat==='Insumos')return;var k=it.cat+'|'+it.unit;(g[k]||(g[k]=[])).push(it.id)});
+  Object.keys(g).forEach(function(k){if(g[k].length<2)return;var p=k.split('|'),varias=Object.keys(g).filter(function(o){return o.split('|')[0]===p[0]}).length>1;S.push({k:'g:'+k,n:p[0]+(varias?' em '+p[1]:''),u:p[1],ids:g[k],g:1})});
+  all.forEach(function(it){S.push({k:it.id,n:it.name,u:it.unit,ids:[it.id],c:it.cat})});
+  return S;
 }
-function usBarras(x,P,un){
-  var l=[],i,a=P.cur[0],b=P.cur[1],mx=0;
-  if(usPer==='sem')for(i=0;i<usDias(a,b);i++){var d=gAddDays(a,i);l.push([['dom','seg','ter','qua','qui','sex','sáb'][new Date(d+'T12:00:00').getDay()]+' '+gDm(d),d,d])}
-  else for(var s=a;s<=b;){var e=gAddDays(gMonday(s),6);if(e>b)e=b;l.push([gDm(s)+(e>s?' a '+gDm(e):''),s,e]);s=gAddDays(e,1)}
-  l=l.map(function(r){var v=usSoma(x.uso,r[1],r[2]);if(v>mx)mx=v;return [r[0],v]});
-  return '<div class="usb">'+l.map(function(r){return '<div class="method"><div><span>'+r[0]+'</span><b>'+fmtQ(r[1])+' '+esc(un)+'</b></div><div class="bar"><i style="width:'+(mx?Math.round(r[1]/mx*100):0)+'%"></i></div></div>'}).join('')+'</div>';
-}
-function usoHtml(){
-  usLoad();var P=usP(),atual=usPer==='sem'?usSem>=gMonday(gHoje()):usMes>=gMesAtual();
-  var h='<div class="seg"><button type="button" data-usper="sem" aria-current="'+(usPer==='sem'?'page':'false')+'">Por semana</button><button type="button" data-usper="mes" aria-current="'+(usPer==='mes'?'page':'false')+'">Por mês</button></div>'+
-    '<div class="mbar"><button type="button" class="link" data-usnav="-1" aria-label="Período anterior">←</button><b>'+P.label+'</b><button type="button" class="link" data-usnav="1" aria-label="Próximo período"'+(atual?' disabled style="opacity:.3"':'')+'>→</button></div><div id="usbox">';
-  if(!usMovs)return h+'<div class="card"><p class="muted">Carregando…</p></div></div>';
-  if(P.partial&&P.cur[1]>P.cur[0]&&!usMovs.some(function(m){return usDia(m.ts)===P.cur[1]&&/^(venda|out|set|dset)$/.test(m.type)})){ /* hoje ainda sem registro: compara até ontem */
-    P.cur[1]=gAddDays(P.cur[1],-1);var pe=gAddDays(P.prev[0],usDias(P.cur[0],P.cur[1])-1);if(pe<P.prev[1])P.prev[1]=pe}
-  var I=usCalc(usMovs),sem=[],rep=[],any=false,base=usMovs.some(function(m){var d=usDia(m.ts);return d>=P.prev[0]&&d<=P.prev[1]}),body='';
-  var all=items.concat(Object.keys(I).filter(function(id){return !itemOf(id)}).map(function(id){return {id:id,name:I[id].n+' (excluído)',unit:I[id].u||'',cat:'Excluídos',del:1}}));
-  ST_CATS.concat('Excluídos').forEach(function(c){
-    var l=all.filter(function(i){return i.cat===c}).map(function(it){var x=I[it.id];return {it:it,x:x,v:x?usSoma(x.uso,P.cur[0],P.cur[1]):0,p:x?usSoma(x.uso,P.prev[0],P.prev[1]):0}});
-    l.forEach(function(r){if(r.x&&Object.keys(r.x.rep).some(function(d){return r.x.rep[d]>0&&d>=P.cur[0]&&d<=P.cur[1]&&d>r.x.ini}))rep.push(r.it.name);if(!r.v&&!r.it.del)sem.push(r.it.name)});
-    l=l.filter(function(r){return r.v>0}).sort(function(a,b){return b.v-a.v});if(!l.length)return;any=true;
-    body+='<section class="sec"><h2>'+c+'</h2><div class="card">'+l.map(function(r){
-      var it=r.it,im=itemImg(it),op=usOpen===it.id,n=usDias(r.x.ini>P.cur[0]?r.x.ini:P.cur[0],P.cur[1]);
-      return '<button type="button" class="rb usr" data-usit="'+esc(it.id)+'" aria-expanded="'+op+'"><span class="lft">'+(im?'<img class="pth" src="'+im+'" alt="">':'')+'<span><b>'+esc(it.name)+'</b><small>'+usMed(r.v/Math.max(1,n))+' '+esc(it.unit)+' por dia'+usVar(r.v,r.p,base)+'</small></span></span><span class="stq"><b>'+fmtQ(r.v)+'</b> <small>'+esc(it.unit)+'</small></span></button>'+(op?usBarras(r.x,P,it.unit):'');
-    }).join('')+'</div></section>';
+function usVal(I,s,a,b){return s.ids.reduce(function(t,id){return I[id]?r3(t+usSoma(I[id].uso,a,b)):t},0)}
+function usW(){var a=document.getElementById('app'),w=a?a.clientWidth:360;return Math.max(250,Math.round(w>=900?(w-16)*.63-34:w-34))}
+function usColunas(L,o){ /* L: [{d:data ou '', r:rótulo, v:valor, p:anterior, f:forte, t:dica}] */
+  var W=usW(),H=210,Lm=34,R=6,T=20,B=26,pw=W-Lm-R,ph=H-T-B,mx=Math.max.apply(null,L.map(function(c){return Math.max(c.v||0,c.p||0)}).concat(o.media||0));if(!mx)return '';
+  var tk=mvTicks(mx,3);if(o.u==='un')tk=tk.filter(function(v){return v===Math.round(v)});var top=tk[tk.length-1]<mx?mx:tk[tk.length-1],y=function(v){return T+ph-v/top*ph},band=pw/L.length,par=!!o.par,bw=par?Math.min(20,(band-8)/2):Math.min(30,band*.66),s='',imax=0;
+  L.forEach(function(c,i){if((c.v||0)>(L[imax].v||0))imax=i});
+  tk.forEach(function(v){s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="'+MV.grid+'"/>'+mvT(Lm-6,y(v)+4,fmtQ(v),{a:'end',fs:11})});
+  var cada=Math.max(1,Math.ceil((o.lw||34)/band)),forte=-1;L.forEach(function(c,i){if(c.f)forte=i});
+  L.forEach(function(c,i){
+    var x0=Lm+band*i,cx=x0+band/2,xv=par?cx+1:cx-bw/2;
+    if(par&&c.p>0)s+=mvCol(cx-1-bw,y(0),y(c.p),bw,MV.soft);
+    if(c.v>0)s+=mvCol(xv,y(0),y(c.v),bw,par||c.f?MV.ink:MV.soft);
+    if(c.v>0&&(c.f||i===imax))s+=mvT(par?xv+bw/2:cx,y(c.v)-6,fmtQ(c.v),{a:'middle',fs:12,c:MV.txt,w:700,h:1});
+    var perto=forte>-1&&i!==forte&&Math.abs(i-forte)<cada;
+    if(c.f||(!perto&&i%cada===0))s+=mvT(cx,H-8,c.r,{a:'middle',fs:11,c:c.f?MV.txt:MV.sub,w:c.f?700:400});
   });
-  if(rep.length)h+='<div class="note" style="margin-bottom:12px"><b>Contagem maior que o saldo:</b> '+esc(rep.join(', '))+'. Registre as compras em Entrada, para o uso não sair menor.</div>';
-  if(!any)return h+'<div class="note">Nenhum uso registrado neste período.</div></div>';
-  h+='<p class="muted" style="margin:0">'+(base?'▲▼ comparado com '+(usPer==='sem'?'a semana anterior':'o mês anterior')+(P.partial?', até o mesmo dia':'')+'. ':'')+'Toque no item para ver '+(usPer==='sem'?'dia por dia':'semana por semana')+'.</p><div class="secs">'+body+'</div>';
-  if(sem.length)h+='<p class="muted" style="margin-top:14px">Sem uso no período: '+esc(sem.join(', '))+'.</p>';
+  if(o.media>0)s+='<line x1="'+Lm+'" x2="'+(W-R)+'" y1="'+y(o.media)+'" y2="'+y(o.media)+'" stroke="'+MV.sub+'" stroke-width="1.5" stroke-dasharray="6 4"/>';
+  L.forEach(function(c,i){s+='<rect x="'+r2(Lm+band*i)+'" y="'+T+'" width="'+r2(band)+'" height="'+(ph+B)+'" fill="transparent"'+(c.d?' data-usday="'+c.d+'" role="button" aria-label="Abrir '+esc(c.t)+'"':'')+mvTip(c.t)+'/>'});
+  return mvSvg(W,H,o.lbl,s).replace('role="img"','role="group"');
+}
+function usGrafico(I,s,P,reg){
+  var H=usHoje(),L=[],i,d,u=' '+s.u,h='',tab=[];
+  if(usPer==='dia'){
+    var fim=gAddDays(usDiaS,6);if(fim>H)fim=H;
+    for(i=13;i>=0;i--){d=gAddDays(fim,-i);L.push({d:d,r:US_DS[usDow(d)],v:usVal(I,s,d,d),f:d===usDiaS})}
+    if(usW()<430)L=L.slice(-10);
+  }else if(usPer==='sem')for(i=0;i<7;i++){d=gAddDays(usSem,i);var a=gAddDays(d,-7);L.push({d:d<=H?d:'',r:US_DS[usDow(d)],v:d<=H?usVal(I,s,d,d):0,p:usVal(I,s,a,a),a:a})}
+  else for(d=P.ini;d<=P.fim;d=gAddDays(d,1))L.push({d:d<=H?d:'',r:String(+d.slice(8)),v:d<=H?usVal(I,s,d,d):0});
+  L.forEach(function(c){c.t=c.d?usNome(c.d)+': '+fmtQ(c.v)+u:'';if(c.a)c.t=(c.t?c.t+' · ':'')+usNome(c.a)+': '+fmtQ(c.p)+u;if(!c.t)c.t='Ainda não chegou'});
+  var com=L.filter(function(c){return c.d&&reg[c.d]}),tot=com.reduce(function(t,c){return r3(t+c.v)},0),med=com.length?tot/com.length:0,pico=com.slice().sort(function(a,b){return b.v-a.v})[0];
+  if(usPer==='mes'&&pico&&pico.v>0)pico.f=1;
+  var g=usColunas(L,{u:s.u,par:usPer==='sem',media:usPer==='sem'||com.length<2?0:med,lw:usPer==='mes'?22:26,lbl:'Uso de '+s.n+' em cada dia'});
+  if(!g)return '<p class="muted usvz">Sem uso de '+esc(s.n)+' neste período.</p>';
+  h+=g+mvLegend(usPer==='sem'?[{c:MV.ink,t:P.atual?'Esta semana':'Semana escolhida'},{c:MV.soft,t:'Semana anterior'}]:com.length>1?[{c:MV.sub,t:'Média: '+usMed(med)+u+' por dia com registro',line:true}]:[]);
+  tab=L.filter(function(c){return c.d}).map(function(c){return usPer==='sem'?[usNome(c.d),fmtQ(c.v)+esc(u),fmtQ(c.p)+esc(u)]:[usNome(c.d),fmtQ(c.v)+esc(u)]});
+  return h+mvTable(usPer==='sem'?['Dia','Uso','Semana anterior']:['Dia','Uso'],tab);
+}
+function usSemana(I,s,P,reg){ /* mês: média de cada dia da semana */
+  var t=[0,0,0,0,0,0,0],n=[0,0,0,0,0,0,0],d;
+  for(d=P.cur[0];d<=P.cur[1];d=gAddDays(d,1))if(reg[d]){var w=usDow(d);n[w]++;t[w]=r3(t[w]+usVal(I,s,d,d))}
+  if(n.filter(Boolean).length<3)return '';
+  var L=[1,2,3,4,5,6,0].filter(function(w){return n[w]}).map(function(w){var v=Math.round(t[w]/n[w]*10)/10;return {r:US_DS[w],v:v,t:US_DS[w]+': '+fmtQ(v)+' '+s.u+' em média ('+plural(n[w],'dia')+')'}}),m=L.slice().sort(function(a,b){return b.v-a.v})[0];
+  if(!m||!m.v)return '';m.f=1;
+  return '<h2 class="ush">Média por dia da semana</h2>'+usColunas(L,{u:'',lbl:'Uso médio de '+s.n+' por dia da semana'});
+}
+function usDura(I,H){ /* quantos dias o saldo aguenta no ritmo dos últimos 28 dias */
+  var a=gAddDays(H,-28),b=gAddDays(H,-1),l=[],neg=[];
+  items.forEach(function(it){
+    var x=I[it.id];if(!x)return;var i0=x.ini>a?x.ini:a,n=usDias(i0,b),v=n>=7?usSoma(x.uso,i0,b):0;if(!v)return;
+    var q=stock[it.id]||0,m=v/n;if(q<=0)neg.push(it.name);else l.push({it:it,q:q,m:m,n:q/m});
+  });
+  l.sort(function(x,y){return x.n-y.n});return {l:l,neg:neg};
+}
+function usPrazo(n){return n<1?'menos de 1 dia':n>60?'mais de 60 dias':plural(Math.floor(n),'dia')}
+function usoHtml(){
+  var P=usP(),H=usHoje(),dia=usPer==='dia';usLoad(P);
+  var h='<div class="seg s3">'+[['dia','Por dia'],['sem','Por semana'],['mes','Por mês']].map(function(p){return '<button type="button" data-usper="'+p[0]+'" aria-current="'+(usPer===p[0]?'page':'false')+'">'+p[1]+'</button>'}).join('')+'</div>'+
+    '<div class="mbar"><button type="button" class="link" data-usnav="-1" aria-label="Período anterior">←</button><b>'+P.label+'</b><button type="button" class="link" data-usnav="1" aria-label="Próximo período"'+(P.atual?' disabled style="opacity:.3"':'')+'>→</button></div><div id="usbox">';
+  if(!usMovs)return h+'<div class="card"><p class="muted">Carregando…</p></div></div>';
+  var reg={};usMovs.forEach(function(m){if(/^(venda|out|set|dset)$/.test(m.type))reg[usDia(m.ts)]=1});
+  if(P.atual&&!dia&&P.cur[1]>P.cur[0]&&!reg[P.cur[1]]){ /* hoje ainda sem registro: compara até ontem */
+    P.cur[1]=gAddDays(P.cur[1],-1);var pe=gAddDays(P.prev[0],usDias(P.cur[0],P.cur[1])-1);if(pe<P.prev[1])P.prev[1]=pe}
+  var I=usCalc(usMovs),refs=dia?P.ref.filter(function(d){return reg[d]}):[],base=dia?refs.length>0&&!P.atual:Object.keys(reg).some(function(d){return d>=P.prev[0]&&d<=P.prev[1]});
+  function antes(x){if(!x||!base)return 0;return dia?refs.reduce(function(t,d){return t+usSoma(x.uso,d,d)},0)/refs.length:usSoma(x.uso,P.prev[0],P.prev[1])}
+  var all=items.concat(Object.keys(I).filter(function(id){return !itemOf(id)}).map(function(id){return {id:id,name:(I[id].n||'Item')+' (excluído)',unit:I[id].u||'',cat:'Excluídos',del:1}}));
+  var R=all.map(function(it){var x=I[it.id];return {it:it,x:x,v:x?usSoma(x.uso,P.cur[0],P.cur[1]):0,p:antes(x)}}),us=R.filter(function(r){return r.v>0});
+  var rep=R.filter(function(r){return r.x&&Object.keys(r.x.rep).some(function(d){return r.x.rep[d]>0&&d>=P.cur[0]&&d<=P.cur[1]&&d>r.x.ini})}).map(function(r){return r.it.name});
+  if(rep.length)h+='<div class="note" style="margin:0 0 12px"><b>Contagem maior que o saldo:</b> '+esc(rep.join(', '))+'. Registre as compras em Entrada, para o uso não sair menor.</div>';
+  if(!us.length){
+    var ult='';Object.keys(I).forEach(function(id){Object.keys(I[id].uso).forEach(function(d){if(I[id].uso[d]>0&&d<P.cur[0]&&d>ult)ult=d})});
+    h+='<div class="note usnd" style="margin:0 0 12px"><span>Nenhum uso registrado '+(dia?(P.atual?'hoje ainda':'neste dia'):'neste período')+'.</span>'+(ult?'<button type="button" class="chip" data-usday="'+ult+'">Ver '+usNome(ult)+'</button>':'')+'</div>';
+    if(!ult)return h+'</div>';
+  }
+  /* gráfico */
+  var S=usSeries(all),s=S.filter(function(x){return x.k===usSel})[0];
+  if(!s){var pa=us.length?P.cur[0]:gAddDays(P.cur[1],-28);s=S.filter(function(x){return x.g&&x.u==='un'}).map(function(x){return [x,usVal(I,x,pa,P.cur[1])]}).sort(function(a,b){return b[1]-a[1]}).map(function(a){return a[0]})[0]||S[0]}
+  var op='<optgroup label="Grupos">'+S.filter(function(x){return x.g}).map(o1).join('')+'</optgroup>'+ST_CATS.concat('Excluídos').map(function(c){var l=S.filter(function(x){return x.c===c});return l.length?'<optgroup label="'+esc(c)+'">'+l.map(o1).join('')+'</optgroup>':''}).join('');
+  function o1(x){return '<option value="'+esc(x.k)+'"'+(x.k===s.k?' selected':'')+'>'+esc(x.n)+'</option>'}
+  var sv=usVal(I,s,P.cur[0],P.cur[1]);
+  h+='<div class="usg"><section class="card" id="usgraf"><div class="usgh"><select id="ussel" aria-label="O que mostrar no gráfico">'+op+'</select><div class="stq"><b>'+fmtQ(sv)+'</b> <small>'+esc(s.u)+'</small></div></div>'+usGrafico(I,s,P,reg)+(usPer==='mes'?usSemana(I,s,P,reg):'')+'</section>';
+  /* análise */
+  var A=[],D=usDura(I,H),cmp=dia?'a média '+US_DP[usDow(usDiaS)]+' anteriores':usPer==='sem'?'a semana anterior':'o mês anterior';
+  if(P.atual&&!dia)cmp+=' até o mesmo dia';
+  function lin(t,n,v){A.push('<div><small>'+t+'</small><b>'+esc(n)+'</b><span>'+v+'</span></div>')}
+  var mv=!base?[]:R.filter(function(r){return !r.it.del&&r.p>0&&Math.max(r.v,r.p)>=(r.it.unit==='un'?4:.4)&&Math.abs(r.v-r.p)/r.p>=.1}).sort(function(a,b){return (b.v-b.p)/b.p-(a.v-a.p)/a.p});
+  function dp(r){return usSeta(r.v,r.p)+' · de '+usMed(r.p)+' para '+usMed(r.v)+' '+esc(r.it.unit)}
+  if(us.length)lin('Itens usados',us.length+' de '+all.length,'');
+  if(us.length&&mv.length&&mv[0].v>mv[0].p)lin('Subiu mais',mv[0].it.name,dp(mv[0]));
+  var cai=mv[mv.length-1];if(us.length&&cai&&cai.v<cai.p)lin('Caiu mais',cai.it.name,dp(cai));
+  var cc=us.filter(function(r){return r.it.cost>0});if(cc.length)lin('Custo do que foi usado',brl(cc.reduce(function(t,r){return r2(t+r.v*r.it.cost)},0)),cc.length<us.length?'só '+cc.length+' de '+us.length+' itens têm custo':'');
+  if(P.atual&&D.l.length)lin('Acaba primeiro',D.l[0].it.name,'dura '+usPrazo(D.l[0].n));
+  h+='<section class="card usa"><h2>Análise</h2>'+A.join('')+(base&&us.length?'<p class="muted">Comparado com '+cmp+'.</p>':'')+'</section></div>';
+  /* duração do saldo */
+  if(P.atual&&(D.l.length||D.neg.length)){
+    h+='<section class="card usd"><h2>Quanto dura o que tem no trailer</h2>'+(D.l.length?'<div class="usdl">'+D.l.slice(0,8).map(function(r){return '<div><div><b>'+esc(r.it.name)+'</b><span'+(r.n<3?' class="down"':'')+'>'+usPrazo(r.n)+'</span></div><div class="bar"><i style="width:'+Math.max(2,Math.min(100,Math.round(r.n/14*100)))+'%"></i></div><small>tem '+fmtQ(r.q)+' '+esc(r.it.unit)+', usa '+usMed(r.m)+' por dia</small></div>'}).join('')+'</div>':'')+
+      (D.neg.length?'<p class="muted" style="margin-top:10px">Saldo zerado ou negativo: '+esc(D.neg.join(', '))+'.</p>':'')+'<p class="muted" style="margin-top:6px">Barra cheia = 14 dias ou mais. Ritmo dos últimos 28 dias.</p></section>';
+  }
+  /* itens */
+  if(us.length){
+    h+='<p class="muted" style="margin:16px 0 0">Toque num item para ver no gráfico.</p><div class="secs">';
+    ST_CATS.concat('Excluídos').forEach(function(c){
+      var l=us.filter(function(r){return r.it.cat===c}).sort(function(a,b){return b.v-a.v});if(!l.length)return;var mx={};l.forEach(function(r){mx[r.it.unit]=Math.max(mx[r.it.unit]||0,r.v)});
+      h+='<section class="sec"><h2>'+c+'</h2><div class="card">'+l.map(function(r){
+        var it=r.it,im=itemImg(it),n=usDias(r.x.ini>P.cur[0]?r.x.ini:P.cur[0],P.cur[1]),i=[];
+        if(!dia)i.push(usMed(r.v/Math.max(1,n))+' por dia');
+        if(base)i.push(r.p>0?(dia?'média '+usMed(r.p)+' · ':'')+usSeta(r.v,r.p):'antes: 0');
+        if(dia&&r.x.ac[usDiaS])i.push('acumulado desde a contagem de '+gDm(r.x.ac[usDiaS]));
+        return '<button type="button" class="rb usr" data-usit="'+esc(it.id)+'" aria-pressed="'+(s.k===it.id)+'"><span class="lft">'+(im?'<img class="pth" src="'+im+'" alt="">':'')+'<span class="usn"><b>'+esc(it.name)+'</b><small>'+i.join(' · ')+'</small><span class="bar"><i style="width:'+Math.max(2,Math.round(r.v/mx[it.unit]*100))+'%"></i></span></span></span><span class="stq"><b>'+fmtQ(r.v)+'</b> <small>'+esc(it.unit)+'</small></span></button>';
+      }).join('')+'</div></section>';
+    });
+    h+='</div>';
+    var sem=R.filter(function(r){return !r.v&&!r.it.del}).map(function(r){return r.it.name});
+    if(sem.length)h+='<p class="muted" style="margin-top:14px">Sem uso no período: '+esc(sem.join(', '))+'.</p>';
+  }
   return h+'</div>';
 }
+function usVai(d){if(usPer==='sem'&&(d<usSem||d>gAddDays(usSem,6)))usSem=gMonday(d);else if(usPer==='mes'&&d.slice(0,7)!==usMes)usMes=d.slice(0,7);else{usPer='dia';usDiaS=d}}
 document.addEventListener('click',function(ev){
-  var b=ev.target.closest&&ev.target.closest('[data-usper],[data-usnav],[data-usit]');if(!b)return;var d=b.dataset;
+  var b=ev.target.closest&&ev.target.closest('[data-usper],[data-usnav],[data-usit],[data-usday]');if(!b)return;var d=b.dataset;
   if(d.usper)usPer=d.usper;
-  else if(d.usnav){var n=Number(d.usnav);usP();if(usPer==='sem')usSem=gAddDays(usSem,7*n);else usMes=gMesShift(usMes,n)}
-  else usOpen=usOpen===d.usit?'':d.usit;
+  else if(d.usday)usVai(d.usday);
+  else if(d.usnav){var n=Number(d.usnav);usP();if(usPer==='dia')usDiaS=gAddDays(usDiaS,n);else if(usPer==='sem')usSem=gAddDays(usSem,7*n);else usMes=gMesShift(usMes,n)}
+  else usSel=d.usit;
   estoque();
+  if(d.usit){var g=document.getElementById('usgraf');if(g)g.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 });
+document.addEventListener('change',function(ev){if(ev.target.id==='ussel'){usSel=ev.target.value;estoque();var e=document.getElementById('ussel');if(e)e.focus()}});
+document.addEventListener('keydown',function(ev){var t=ev.target;if((ev.key==='Enter'||ev.key===' ')&&t.matches&&t.matches('rect[data-usday]')){ev.preventDefault();usVai(t.dataset.usday);estoque()}});
 /* ===== Contagem do dia: todos os itens em uma lista só ===== */
 var ctLido=false,ctBusy=false,ctR=(function(){try{var x=JSON.parse(localStorage.getItem('caixa:cont'));return x&&x.d===usDia(Date.now())&&x.r?x.r:{}}catch(e){return {}}})();
 function ctGuarda(){try{if(Object.keys(ctR).length)localStorage.setItem('caixa:cont',JSON.stringify({d:usDia(Date.now()),r:ctR}));else localStorage.removeItem('caixa:cont')}catch(e){}}
